@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Журнал корреспонденции</title>
+<script src="https://db.mp-lab.ru/grist-plugin-api.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f7f7f7;--surf:#FFF;--surf2:#f7f7f7;--surf3:#e5e5e5;
+  --brd:#DEDAD2;--brd2:#C4C0B6;
+  --tx:#18170F;--tx2:#6A6860;--tx3:#9E9C94;
+  --acc:#1E4ED8;--acc-bg:#EEF2FF;--acc-brd:#C7D2FE;
+  --grn:#0D6E4E;--grn-bg:#ECFDF5;--grn-brd:#A7F3D0;
+  --warn:#92400E;--warn-bg:#FFFBEB;--warn-brd:#FCD34D;
+  --org:#C2410C;--org-bg:#FFF3E8;--org-brd:#FED7AA;
+  --red:#991B1B;--red-bg:#FEF2F2;--red-brd:#FECACA;
+  --mono:'IBM Plex Mono',monospace;
+  --sans:'IBM Plex Sans',sans-serif;
+  --r:4pt;--r2:4pt;
+}
+html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;color:var(--tx);background:var(--bg)}
+/* Атрибут hidden обязан пробивать авторские display:flex/grid (иначе «скрытая»
+   страница вкладки или чип фильтра визуализируются поверх активных) */
+[hidden]{display:none!important}
+.app{height:100%;overflow:hidden;display:flex;flex-direction:column}
+
+/* ── TOPBAR / вкладки-«листики» (по аналогии с виджетом Decimal Number) ── */
+.topbar{background:var(--surf);border-bottom:1px solid var(--brd);display:flex;align-items:flex-end;justify-content:space-between;padding:0 8px 0 0;flex-shrink:0}
+.tabbar{display:flex;align-items:flex-end}
+.tab-btn{font-family:inherit;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--tx2);background:var(--surf2);border:1px solid var(--brd);border-bottom:1px solid var(--brd);border-radius:0;padding:6px 18px;cursor:pointer;transition:background .1s,color .1s;margin-bottom:-1px}
+.tab-btn:hover{background:var(--surf3);color:var(--tx)}
+.tab-btn.active{background:var(--bg);color:var(--tx);border-bottom-color:var(--bg);font-weight:700;z-index:2}
+
+.conn-dot{width:6px;height:6px;border-radius:50%;background:var(--red);flex-shrink:0}
+.conn-dot.ok{background:var(--grn)}
+.conn-lbl{font-size:11px;color:var(--tx3)}
+.conn-status{position:fixed;left:10px;bottom:6px;display:flex;align-items:center;gap:6px;font-size:10px;color:var(--tx3);background:var(--surf2);border:1px solid var(--brd);border-radius:4pt;padding:1px 7px;z-index:10}
+.ver-footer{position:fixed;right:10px;bottom:6px;font-family:var(--mono);font-size:10px;color:var(--tx3);background:var(--surf2);border:1px solid var(--brd);border-radius:4pt;padding:1px 7px;z-index:10}
+
+.main{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:0;padding-bottom:26px}
+#pageIn,#pageOut{display:flex;flex-direction:column;gap:0}
+
+.panel{background:var(--surf);border:1px solid var(--brd);border-radius:0;flex-shrink:0}
+.panel+.panel{border-top:none}
+.ph{display:flex;align-items:center;justify-content:space-between;height:32px;padding:0 12px;border-bottom:1px solid var(--brd);background:var(--surf2)}
+.ph-title{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--tx2)}
+.ph.reg-ph{position:sticky;top:0;z-index:5;justify-content:flex-start}
+.reg-year-wrap{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;margin-left:24px}
+.reg-year-bar{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none}
+.reg-year-bar::-webkit-scrollbar{display:none}
+.reg-year-chip{flex-shrink:0;font-family:var(--mono);font-size:10px;padding:2px 9px;border-radius:10px;background:var(--surf3);color:var(--tx2);cursor:pointer;border:1px solid transparent;white-space:nowrap;user-select:none;transition:all .12s}
+.reg-year-chip:hover{background:var(--brd2)}
+.reg-year-chip.active{background:var(--grn-bg);color:var(--grn);border-color:var(--grn-brd)}
+.reg-year-scroll-btn{position:static;flex-shrink:0;width:18px;height:18px;transform:none}
+.pb{padding:10px 12px}
+
+.icon-btn{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border:1px solid transparent;border-radius:4pt;background:transparent;color:var(--tx3);cursor:pointer;padding:0;transition:all .12s}
+.icon-btn:hover{background:var(--surf3);color:var(--tx)}
+
+.form-row{display:grid;gap:10px;margin-bottom:10px}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--tx2)}
+.form-hint{font-size:10px;color:var(--tx3);min-height:14px}
+.form-hint.err{color:var(--red);font-weight:500}
+.form-input{height:32px;border:1px solid var(--brd);border-radius:var(--r);background:#f7f7f7;padding:0 9px;font-family:inherit;font-size:12px;color:var(--tx);outline:none;transition:border-color .15s,background .15s;width:100%}
+.form-input:focus{border-color:var(--acc);background:var(--surf)}
+.form-input[readonly]{background:var(--surf3);color:var(--tx2);cursor:default}
+.form-input[readonly]:focus{border-color:var(--brd)}
+.form-input::placeholder{color:var(--tx3)}
+.form-input.mono{font-family:var(--mono)}
+.form-input.formed-num{font-family:var(--mono);background:var(--grn-bg);border-color:var(--grn-brd);color:var(--grn);font-weight:500;cursor:default}
+.form-input.formed-num:focus{background:var(--grn-bg);border-color:var(--grn-brd)}
+.form-input.invalid,.form-select.invalid,.form-textarea.invalid{border-color:var(--red);background:var(--red-bg)}
+.form-input.invalid:focus,.form-select.invalid:focus,.form-textarea.invalid:focus{border-color:var(--red);background:var(--red-bg)}
+.form-select{height:32px;border:1px solid var(--brd);border-radius:var(--r);background:#f7f7f7;padding:0 9px;font-family:inherit;font-size:12px;color:var(--tx);outline:none;width:100%;cursor:pointer;transition:border-color .15s}
+.form-select:focus{border-color:var(--acc)}
+.form-textarea{border:1px solid var(--brd);border-radius:var(--r);background:#f7f7f7;padding:8px 9px;font-family:inherit;font-size:12px;color:var(--tx);outline:none;width:100%;min-height:56px;resize:vertical;transition:border-color .15s,background .15s}
+.form-textarea:focus{border-color:var(--acc);background:var(--surf)}
+.form-file{font-size:11px;color:var(--tx2)}
+
+.ac-wrap{position:relative}
+.ac-clear-btn{position:absolute;top:50%;right:6px;transform:translateY(-50%);display:none;align-items:center;justify-content:center;width:18px;height:18px;border:none;border-radius:50%;background:transparent;color:var(--red);cursor:pointer;padding:0;transition:all .12s}
+.ac-clear-btn.on{display:flex}
+.ac-clear-btn:hover{background:var(--red-bg);color:var(--red)}
+.ac-drop{position:absolute;top:34px;left:0;right:0;background:var(--surf);border:1px solid var(--brd);border-radius:var(--r);z-index:100;max-height:220px;overflow-y:auto;display:none;box-shadow:0 4px 12px rgba(0,0,0,.08)}
+.ac-drop.on{display:block}
+.ac-item{padding:6px 9px;cursor:pointer;transition:background .1s;display:flex;align-items:center;gap:7px}
+.ac-item:hover,.ac-item.hov{background:var(--acc-bg)}
+.ac-code{font-family:var(--mono);font-size:10px;color:var(--acc);flex-shrink:0;white-space:nowrap}
+.ac-name{font-size:12px;color:var(--tx);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.btn-add{display:flex;align-items:center;justify-content:center;gap:6px;background:#16b378;color:#fff;border:none;border-radius:var(--r);padding:9px 16px;font-family:inherit;font-size:12px;font-weight:500;cursor:pointer;transition:opacity .15s,transform .1s;width:100%}
+.btn-add:hover{opacity:.88}
+.btn-add:active{transform:scale(.98)}
+.btn-add:disabled{opacity:.35;cursor:not-allowed}
+.btn-secondary{background:var(--surf3);color:var(--tx);border:1px solid var(--brd);border-radius:var(--r);padding:7px 14px;font-family:inherit;font-size:12px;cursor:pointer}
+.btn-secondary:hover{background:var(--brd)}
+.btn-primary{background:var(--acc);color:#fff;border:none;border-radius:var(--r);padding:7px 14px;font-family:inherit;font-size:12px;cursor:pointer}
+.btn-primary:hover{opacity:.9}
+.btn-mini{padding:3px 8px;font-size:10px;white-space:nowrap}
+
+/* НЕ задавать overflow-x:auto на контейнере реестра (см. эталонный виджет
+   widget-inventory-book): .reg-table — table-layout:fixed с colgroup в %,
+   а любой не-visible overflow превращает #regBody в собственный скролл-контекст
+   и ломает position:sticky у шапки таблицы. Единственный скролл-контейнер — .main. */
+.reg-scroll-btn{border-radius:50%;border:1px solid var(--brd);background:var(--surf);color:var(--grn);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.16);transition:opacity .15s ease,visibility .15s ease}
+.reg-scroll-btn:hover{background:var(--grn-bg);border-color:var(--grn)}
+.reg-scroll-btn.hidden{opacity:0;visibility:hidden;pointer-events:none}
+.reg-table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+.reg-table th{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--tx3);padding:5px 8px;text-align:center;background:var(--surf2);white-space:nowrap;position:sticky;top:77px;z-index:3}
+.reg-table th::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--brd)}
+.reg-table td{padding:6px 8px;border-bottom:1px solid var(--brd);vertical-align:top;text-align:center}
+.reg-table tr:last-child td{border-bottom:none}
+.reg-table tr:hover td{background:var(--surf2)}
+.reg-dn{font-family:var(--mono);font-size:11px;color:var(--acc);white-space:nowrap}
+.reg-dn.link{cursor:pointer;text-decoration:underline}
+.reg-mono{font-family:var(--mono);font-size:11px;white-space:nowrap}
+.reg-date{white-space:nowrap}
+.reg-name{text-align:left;white-space:normal;word-break:break-word;overflow-wrap:anywhere}
+.reg-reply{white-space:nowrap}
+.reg-reply-wrap{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap}
+.reply-sq{display:inline-block;width:12px;height:12px;border-radius:2px;flex-shrink:0}
+.reply-sq.red{background:var(--red)}
+.reply-sq.grn{background:var(--grn)}
+.reply-sq.gray{background:var(--surf3);border:1px solid var(--brd2)}
+.reply-link{font-family:var(--mono);font-size:11px;color:var(--acc);cursor:pointer;text-decoration:underline;white-space:nowrap}
+.reg-dl-wrap{display:flex;align-items:center;justify-content:center;width:100%;gap:2px}
+.reg-dl-head{color:var(--red)}
+.dl-btn{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:1px solid transparent;border-radius:4pt;background:transparent;color:var(--red);cursor:pointer;flex-shrink:0;transition:all .1s;padding:0}
+.dl-btn:hover{background:var(--red-bg);color:var(--red);border-color:var(--red-brd)}
+.dl-btn:disabled{color:var(--tx3);opacity:.6;cursor:not-allowed;background:transparent;border-color:transparent}
+.dl-btn.clip{color:var(--grn)}
+.dl-btn.clip:hover{background:var(--grn-bg);color:var(--grn);border-color:var(--grn-brd)}
+.reg-empty{padding:16px;text-align:center;color:var(--tx3);font-size:12px}
+.reg-filter-bar{padding:8px 12px;background:var(--surf2);border-bottom:1px solid var(--brd);display:flex;align-items:center;gap:8px;position:sticky;top:32px;z-index:4}
+.reg-filter-wrap{position:relative;flex:1}
+.reg-filter-input{width:100%;height:28px;border:1px solid var(--brd);border-radius:var(--r);padding:0 9px 0 28px;font-family:inherit;font-size:12px;background:#fff;outline:none;color:var(--tx)}
+.reg-filter-input:focus{border-color:var(--acc)}
+.reg-filter-icon{position:absolute;left:8px;top:50%;transform:translateY(-50%);color:var(--tx3);pointer-events:none}
+.pin-chip{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:10px;background:var(--acc-bg);color:var(--acc);border:1px solid var(--acc-brd);white-space:nowrap;user-select:none}
+.pin-x{border:none;background:none;color:inherit;cursor:pointer;font-size:13px;line-height:1;padding:0 0 0 2px;font-family:inherit}
+
+.reg-actions{white-space:nowrap;width:48px;text-align:right}
+.reg-actions-wrap{display:flex;justify-content:flex-end;align-items:center;gap:4px}
+.cell-edit-btn{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:1px solid transparent;border-radius:4pt;background:transparent;color:#E07B1F;cursor:pointer;flex-shrink:0;transition:all .1s;padding:0}
+.cell-edit-btn:hover{background:#FFF4E6;color:#C5651A;border-color:#F5D4A0}
+.cell-edit-btn.save{color:var(--grn)}
+.cell-edit-btn.save:hover{background:var(--grn-bg);color:var(--grn);border-color:var(--grn-brd)}
+.cell-edit-btn.cancel{color:var(--red)}
+.cell-edit-btn.cancel:hover{background:var(--red-bg);color:var(--red);border-color:var(--red-brd)}
+.cell-edit-btn:disabled{opacity:.3;cursor:not-allowed;pointer-events:none}
+.reg-table textarea.form-textarea{min-height:50px;text-align:left;font-size:11px}
+.reg-table input.form-input,.reg-table select.form-select{height:26px;font-size:11px}
+.tag{display:inline-flex;align-items:center;font-family:var(--mono);font-size:10px;padding:1px 5px;border-radius:4pt}
+.tag-blue{background:var(--acc-bg);color:var(--acc)}
+
+/* Settings slide-over (как в эталоне) */
+#overlay{position:fixed;inset:0;background:rgba(0,0,0,.15);display:none;z-index:190}
+#overlay.on{display:block}
+#settingsPanel{position:fixed;top:0;right:0;bottom:0;width:min(380px,100%);background:var(--surf);border-left:1px solid var(--brd);box-shadow:-4px 0 12px rgba(0,0,0,.1);display:none;flex-direction:column;z-index:200}
+#settingsPanel.on{display:flex}
+#settingsPanel .ph{flex-shrink:0}
+#settingsPanel .pb{flex:1;overflow-y:auto}
+#settingsPanel .panel-footer{padding:10px 12px;border-top:1px solid var(--brd);display:flex;justify-content:flex-end;gap:8px;flex-shrink:0}
+
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--brd2);border-radius:4pt}
+</style>
+</head>
+<body>
+<div class="app">
+
+<header class="topbar">
+  <div class="tabbar">
+    <button class="tab-btn active" id="tabBtnIn" onclick="switchTab('in')">Входящие</button>
+    <button class="tab-btn" id="tabBtnOut" onclick="switchTab('out')">Исходящие</button>
+  </div>
+  <button class="icon-btn" id="btnSettings" title="Настройки виджета">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+  </button>
+</header>
+
+<main class="main" id="main">
+
+  <!-- ═══ ВКЛАДКА 1: ВХОДЯЩИЕ ═══ -->
+  <div id="pageIn">
+
+    <!-- ФОРМА РЕГИСТРАЦИИ ВХОДЯЩЕГО -->
+    <div class="panel">
+      <div class="ph"><span class="ph-title">Регистрация входящего письма</span></div>
+      <div class="pb">
+        <div class="form-row" style="grid-template-columns:130px 120px 1.4fr 0.9fr;margin-bottom:0">
+          <div class="form-group">
+            <label class="form-label">Рег. номер</label>
+            <input class="form-input formed-num" id="fInRegNum" readonly value="—">
+            <span class="form-hint">Формируется автоматически: ГГ-NNN</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Дата *</label>
+            <input class="form-input mono" type="date" id="fInDate">
+            <span class="form-hint" id="hintInDate"></span>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Организация (контрагент) *</label>
+            <div class="ac-wrap">
+              <input class="form-input" id="fInOrgInput" placeholder="Поиск организации…" autocomplete="off">
+              <button type="button" class="ac-clear-btn" id="fInOrgClear" title="Очистить">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
+              <div class="ac-drop" id="fInOrgDrop"></div>
+            </div>
+            <span class="form-hint" id="hintInOrg"></span>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Требуется ответ</label>
+            <select class="form-select" id="fInReplyReq">
+              <option value="0">Нет</option>
+              <option value="1">Да</option>
+            </select>
+            <span class="form-hint">Красный индикатор в реестре, пока ответа нет</span>
+          </div>
+        </div>
+        <div class="form-row" style="grid-template-columns:1fr 1fr 1fr">
+          <div class="form-group">
+            <label class="form-label">Исходящий номер (у отправителя)</label>
+            <input class="form-input mono" id="fInSenderNum" placeholder="№ документа отправителя">
+            <span class="form-hint"></span>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Дата исходящего (у отправителя)</label>
+            <input class="form-input" id="fInSenderDate" placeholder="Дата текстом, напр. «05.01.2026»">
+            <span class="form-hint"></span>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Кому</label>
+            <select class="form-select" id="fInTo"></select>
+            <span class="form-hint"></span>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:10px">
+          <label class="form-label">Краткое содержание</label>
+          <textarea class="form-textarea" id="fInSummary" placeholder="О чём письмо…"></textarea>
+        </div>
+        <div class="form-group" style="margin-bottom:10px">
+          <label class="form-label">Вложение (PDF, один файл)</label>
+          <input type="file" class="form-file" id="fInFile" accept=".pdf,application/pdf">
+        </div>
+        <div>
+          <button class="btn-add" id="btnAddIn" onclick="submitIncoming()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+            Добавить входящее
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- РЕЕСТР ВХОДЯЩИХ -->
+    <div class="panel">
+      <div class="ph reg-ph">
+        <span class="ph-title">Реестр входящих</span>
+        <div class="reg-year-wrap">
+          <button class="reg-scroll-btn reg-year-scroll-btn reg-scroll-left hidden" id="inYearScrollLeft" title="Прокрутить влево" type="button">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <div class="reg-year-bar" id="inYearBar"></div>
+          <button class="reg-scroll-btn reg-year-scroll-btn reg-scroll-right hidden" id="inYearScrollRight" title="Прокрутить вправо" type="button">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+        </div>
+        <span class="tag tag-blue" id="regInCount"></span>
+      </div>
+      <div class="reg-filter-bar">
+        <div class="reg-filter-wrap">
+          <svg class="reg-filter-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input class="reg-filter-input" id="regInFilter" placeholder="Поиск по номеру, организации, содержанию…" oninput="onFilterInInput()">
+        </div>
+        <span class="pin-chip" id="regInPin" hidden><span id="regInPinLbl"></span><button type="button" class="pin-x" id="regInPinX" title="Сбросить фильтр">&times;</button></span>
+      </div>
+      <div id="regInBody"></div>
+    </div>
+
+  </div>
+
+  <!-- ═══ ВКЛАДКА 2: ИСХОДЯЩИЕ ═══ -->
+  <div id="pageOut" style="display:none">
+
+    <!-- ФОРМА РЕГИСТРАЦИИ ИСХОДЯЩЕГО -->
+    <div class="panel">
+      <div class="ph"><span class="ph-title">Регистрация исходящего письма</span></div>
+      <div class="pb">
+        <div class="form-row" style="grid-template-columns:130px 120px 1.4fr 1fr;margin-bottom:0">
+          <div class="form-group">
+            <label class="form-label">Рег. номер</label>
+            <input class="form-input formed-num" id="fOutRegNum" readonly value="—">
+            <span class="form-hint">ГГ-NNN + краткий код исполнителя (FF)</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Дата *</label>
+            <input class="form-input mono" type="date" id="fOutDate">
+            <span class="form-hint" id="hintOutDate"></span>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Организация *</label>
+            <div class="ac-wrap">
+              <input class="form-input" id="fOutOrgInput" placeholder="Поиск организации…" autocomplete="off">
+              <button type="button" class="ac-clear-btn" id="fOutOrgClear" title="Очистить">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
+              <div class="ac-drop" id="fOutOrgDrop"></div>
+            </div>
+            <span class="form-hint" id="hintOutOrg"></span>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Входящее письмо</label>
+            <select class="form-select" id="fOutRelated"></select>
+            <span class="form-hint">Если это ответ на входящее</span>
+          </div>
+        </div>
+        <div class="form-row" style="grid-template-columns:1fr 1fr 1fr">
+          <div class="form-group">
+            <label class="form-label">Фамилия получателя</label>
+            <div class="ac-wrap">
+              <input class="form-input" id="fOutRecipientInput" placeholder="Фамилия или поиск по всем контактам…" autocomplete="off">
+              <button type="button" class="ac-clear-btn" id="fOutRecipientClear" title="Очистить">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
+              <div class="ac-drop" id="fOutRecipientDrop"></div>
+            </div>
+            <span class="form-hint">Контактные лица выбранной организации; если не выбрана — все организации</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Кем подписан *</label>
+            <select class="form-select" id="fOutSigned"></select>
+            <span class="form-hint" id="hintOutSigned"></span>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Исполнитель *</label>
+            <select class="form-select" id="fOutExec"></select>
+            <span class="form-hint" id="hintOutExec"></span>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:10px">
+          <label class="form-label">Краткое содержание</label>
+          <textarea class="form-textarea" id="fOutSummary" placeholder="О чём письмо…"></textarea>
+        </div>
+        <div class="form-group" style="margin-bottom:10px">
+          <label class="form-label">Вложение (PDF, один файл)</label>
+          <input type="file" class="form-file" id="fOutFile" accept=".pdf,application/pdf">
+        </div>
+        <div>
+          <button class="btn-add" id="btnAddOut" onclick="submitOutgoing()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+            Добавить исходящее
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- РЕЕСТР ИСХОДЯЩИХ -->
+    <div class="panel">
+      <div class="ph reg-ph">
+        <span class="ph-title">Реестр исходящих</span>
+        <div class="reg-year-wrap">
+          <button class="reg-scroll-btn reg-year-scroll-btn reg-scroll-left hidden" id="outYearScrollLeft" title="Прокрутить влево" type="button">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <div class="reg-year-bar" id="outYearBar"></div>
+          <button class="reg-scroll-btn reg-year-scroll-btn reg-scroll-right hidden" id="outYearScrollRight" title="Прокрутить вправо" type="button">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+        </div>
+        <span class="tag tag-blue" id="regOutCount"></span>
+      </div>
+      <div class="reg-filter-bar">
+        <div class="reg-filter-wrap">
+          <svg class="reg-filter-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input class="reg-filter-input" id="regOutFilter" placeholder="Поиск по номеру, организации, содержанию…" oninput="onFilterOutInput()">
+        </div>
+        <span class="pin-chip" id="regOutPin" hidden><span id="regOutPinLbl"></span><button type="button" class="pin-x" id="regOutPinX" title="Сбросить фильтр">&times;</button></span>
+      </div>
+      <div id="regOutBody"></div>
+    </div>
+
+  </div>
+
+</main>
+</div>
+
+<div class="conn-status">
+  <div class="conn-dot" id="connDot"></div>
+  <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
+</div>
+<footer class="ver-footer">v0.10.0</footer>
+
+<div id="overlay"></div>
+<div id="settingsPanel">
+  <div class="ph">
+    <span class="ph-title">Настройки виджета</span>
+    <button class="icon-btn" id="settingsClose">&times;</button>
+  </div>
+  <div class="pb">
+    <div class="form-group" style="margin-bottom:12px">
+      <label class="form-label">ID таблицы «Входящие»</label>
+      <input class="form-input mono" id="sIncomingTable" placeholder="Incoming">
+      <span class="form-hint">Столбцы: RegNumber, Date, Org, SenderRefNumber, SenderRefDate, Summary, To, ReplyRequired, PdfFile. Источник данных секции желательно привязать к этой таблице.</span>
+    </div>
+    <div class="form-group" style="margin-bottom:12px">
+      <label class="form-label">ID таблицы «Исходящие»</label>
+      <input class="form-input mono" id="sOutgoingTable" placeholder="Outgoing">
+      <span class="form-hint">Столбцы: RegNumber, Date, Org, Recipient, Summary, SignedBy, Executor, RelatedIncoming, PdfFile.</span>
+    </div>
+    <div class="form-group" style="margin-bottom:12px">
+      <label class="form-label">ID справочника организаций</label>
+      <input class="form-input mono" id="sOrganizationsTable" placeholder="Organizations">
+      <span class="form-hint">Столбцы: Name (организация), Contacts (фамилии контактных лиц через запятую).</span>
+    </div>
+    <div class="form-group" style="margin-bottom:12px">
+      <label class="form-label">ID справочника сотрудников</label>
+      <input class="form-input mono" id="sEmployeesTable" placeholder="Employees">
+      <span class="form-hint">Столбцы: Name (ФИО), ShortCode (краткий код FF для номера исходящего).</span>
+    </div>
+  </div>
+  <div class="panel-footer">
+    <button class="btn-secondary" id="settingsCancel">Отмена</button>
+    <button class="btn-primary" id="settingsSave">Сохранить</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ═══════════════════════════════════════════════════════════════════════════
+// КОНСТАНТЫ: названия таблиц и столбцов (по ТЗ вынесены в начало файла,
+// чтобы их легко менять). Все обращения к данным идут через эти константы.
+// ═══════════════════════════════════════════════════════════════════════════
+var TBL = {
+  INCOMING: 'Incoming',
+  OUTGOING: 'Outgoing',
+  ORGANIZATIONS: 'Organizations',
+  EMPLOYEES: 'Employees'
+};
+
+var COLS = {
+  IN: {
+    REGNUM: 'RegNumber',          // Text — «Рег. номер», формат YY-NNN (напр. 26-001)
+    DATE: 'Date',                 // Date — «Дата» (обязательное)
+    ORG: 'Org',                   // Reference → Organizations
+    SENDER_NUM: 'SenderRefNumber',// Text — «Исходящий номер (у отправителя)»
+    SENDER_DATE: 'SenderRefDate', // Text — «Дата исходящего (у отправителя)»
+    SUMMARY: 'Summary',           // Text — «Краткое содержание»
+    TO: 'To',                     // Reference → Employees — «Кому»
+    REPLY_REQ: 'ReplyRequired',   // Bool — «Требуется ответ»
+    PDF: 'PdfFile'                // Attachments — «Вложение (PDF)»
+  },
+  OUT: {
+    REGNUM: 'RegNumber',          // Text — «Рег. номер», формат YY-NNN+FF (напр. 26-014АИ)
+    DATE: 'Date',                 // Date — «Дата» (обязательное)
+    ORG: 'Org',                   // Reference → Organizations
+    RECIPIENT: 'Recipient',       // Text — «Фамилия получателя»
+    SUMMARY: 'Summary',           // Text — «Краткое содержание»
+    SIGNED: 'SignedBy',           // Reference → Employees — «Кем подписан»
+    EXEC: 'Executor',             // Reference → Employees — «Исполнитель»
+    RELATED: 'RelatedIncoming',   // Reference → Incoming — «Входящее письмо»
+    PDF: 'PdfFile'                // Attachments — «Вложение (PDF)»
+  },
+  ORG: { NAME: 'Name', CONTACTS: 'Contacts' }, // Contacts — фамилии через запятую
+  EMP: { NAME: 'Name', SHORT: 'ShortCode' }    // ShortCode — краткий код имени FF
+};
+
+// Кандидаты имён таблиц: Grist tableId регистрозависим, а пользователи часто
+// набирают его в другом регистре — резолвим кандидатов по списку таблиц
+// документа (listTablesSafe + resolveTableId, как в эталонном виджете).
+// Кандидаты строятся от констант TBL выше: переименование там меняет и их.
+var TABLE_CANDIDATES = {
+  IN: [TBL.INCOMING, TBL.INCOMING.toLowerCase()],
+  OUT: [TBL.OUTGOING, TBL.OUTGOING.toLowerCase()],
+  ORG: [TBL.ORGANIZATIONS, TBL.ORGANIZATIONS.toLowerCase()],
+  EMP: [TBL.EMPLOYEES, TBL.EMPLOYEES.toLowerCase()]
+};
+
+var DEFAULT_OPTIONS = {
+  incomingTableId: '',
+  outgoingTableId: '',
+  organizationsTableId: '',
+  employeesTableId: ''
+};
+
+// Конфигурация вкладок: одна и та же машинерия (годы, реестр, фильтры) работает
+// с обеими вкладками через эту карту.
+var SIDES = {
+  in: {
+    key: 'in',
+    optKey: 'incomingTableId',
+    actKey: 'IN',
+    els: {
+      page: 'pageIn', tabBtn: 'tabBtnIn', yearBar: 'inYearBar',
+      yLeft: 'inYearScrollLeft', yRight: 'inYearScrollRight',
+      count: 'regInCount', filter: 'regInFilter', pin: 'regInPin', pinLbl: 'regInPinLbl', pinX: 'regInPinX',
+      body: 'regInBody'
+    }
+  },
+  out: {
+    key: 'out',
+    optKey: 'outgoingTableId',
+    actKey: 'OUT',
+    els: {
+      page: 'pageOut', tabBtn: 'tabBtnOut', yearBar: 'outYearBar',
+      yLeft: 'outYearScrollLeft', yRight: 'outYearScrollRight',
+      count: 'regOutCount', filter: 'regOutFilter', pin: 'regOutPin', pinLbl: 'regOutPinLbl', pinX: 'regOutPinX',
+      body: 'regOutBody'
+    }
+  }
+};
+
+// Спецификации чтения таблиц: свойство строки -> colId (разрешается
+// регистронезависимо через colGetterRaw).
+function inRowSpec() {
+  var c = COLS.IN;
+  return { regnum: c.REGNUM, date: c.DATE, org: c.ORG, senderNum: c.SENDER_NUM, senderDate: c.SENDER_DATE, summary: c.SUMMARY, to: c.TO, replyReq: c.REPLY_REQ, pdf: c.PDF };
+}
+function outRowSpec() {
+  var c = COLS.OUT;
+  return { regnum: c.REGNUM, date: c.DATE, org: c.ORG, recipient: c.RECIPIENT, summary: c.SUMMARY, signed: c.SIGNED, exec: c.EXEC, related: c.RELATED, pdf: c.PDF };
+}
+
+var state = {
+  options: Object.assign({}, DEFAULT_OPTIONS),
+  activeTab: 'in',
+  actual: { IN: null, OUT: null, ORG: null, EMP: null }, // фактические tableId после резолюции
+  orgsById: {},   // rowId -> {id, name, contacts}
+  empsById: {},   // rowId -> {id, name, short}
+  refsLoaded: false,
+  inById: {},     // rowId Incoming -> запись (для ссылок «Входящее письмо» и индикатора)
+  in: {
+    records: [], loaded: false, error: null,
+    yearFilter: null,   // год или null («Все») — бабл в шапке реестра
+    editId: null,       // id записи, открытой на inline-редактирование
+    floors: {},         // yy -> максимальный занятый NNN (монотонный, см. bumpFloor)
+    pin: null           // rowId письма — программный фильтр (плашка в строке поиска)
+  },
+  out: {
+    records: [], loaded: false, error: null,
+    yearFilter: null, editId: null, floors: {}, pin: null,
+    byIncoming: {}      // rowId Incoming -> [исходящие-ответы] — индикатор «Ответ»
+  },
+  refreshing: false
+};
+
+var chosenInOrg = 0;   // выбранная в форме «Входящие» организация (rowId или 0)
+var chosenOutOrg = 0;  // выбранная в форме «Исходящие» организация (rowId или 0)
+
+// ---------- Общие утилиты (из эталонного виджета) ----------
+
+function setConn(ok, label) {
+  document.getElementById('connDot').className = 'conn-dot' + (ok ? ' ok' : '');
+  document.getElementById('connLbl').textContent = label;
+}
+
+function showError(err) {
+  console.error(err);
+  window.alert('Ошибка: ' + (err && err.message ? err.message : err));
+}
+
+function updateConnLabel() {
+  if (!state.in.loaded || !state.out.loaded) { setConn(false, 'Ожидание Grist…'); return; }
+  if (state.in.error || state.out.error) { setConn(false, 'Ошибка загрузки таблиц — см. консоль'); return; }
+  setConn(true, 'Вход.: ' + state.in.records.length + ' · Исход.: ' + state.out.records.length);
+}
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// ---------- Дата (из эталонного виджета) ----------
+
+function formatDate(v) {
+  if (v == null || v === '') return '';
+  var d = (typeof v === 'number') ? new Date(v * 1000) : new Date(v);
+  if (isNaN(d.getTime())) return String(v);
+  return d.toLocaleDateString('ru-RU', { timeZone: 'UTC' });
+}
+function dateToInputValue(v) {
+  if (v == null || v === '') return '';
+  var d = (typeof v === 'number') ? new Date(v * 1000) : new Date(v);
+  if (isNaN(d.getTime())) return '';
+  return d.toISOString().slice(0, 10);
+}
+function inputValueToDate(s) {
+  if (!s) return null;
+  return Math.floor(new Date(s + 'T00:00:00Z').getTime() / 1000);
+}
+function padN(n, w) { var s = String(n); while (s.length < w) s = '0' + s; return s; }
+function dateToYear(v) {
+  if (v == null || v === '') return null;
+  var d = (typeof v === 'number') ? new Date(v * 1000) : new Date(v);
+  if (isNaN(d.getTime())) return null;
+  return d.getUTCFullYear();
+}
+// «2026-05-01» -> «26»
+function yyOf(dateInputVal) { return dateInputVal ? String(dateInputVal).slice(2, 4) : ''; }
+
+// ---------- Чтение таблиц (listTables/resolve/fetch — из эталонного виджета) ----------
+
+function listTablesSafe() {
+  if (!grist.docApi || typeof grist.docApi.listTables !== 'function') return Promise.resolve(null);
+  return grist.docApi.listTables().catch(function () { return null; });
+}
+
+function resolveTableId(candidates, allTables) {
+  if (!allTables) return candidates[0];
+  for (var i = 0; i < candidates.length; i++) {
+    var match = allTables.filter(function (t) { return String(t).toLowerCase() === candidates[i].toLowerCase(); })[0];
+    if (match) return match;
+  }
+  return null;
+}
+
+// Grist column ids могут отличаться регистром — резолвим по списку имён.
+function colGetterRaw(table, names) {
+  var list = Array.isArray(names) ? names : [names];
+  for (var i = 0; i < list.length; i++) {
+    var lower = list[i].toLowerCase();
+    var key = Object.keys(table).filter(function (k) { return k.toLowerCase() === lower; })[0];
+    if (key) return table[key];
+  }
+  return null;
+}
+
+// column-oriented fetchTable -> массив строк {id, prop...} по спецификации.
+// ВАЖНО: docApi.fetchTable возвращает сырые данные — для Reference-колонок это
+// настоящие числовые rowId (в отличие от grist.onRecords, подставляющего текст
+// displayCol). Индикатор «Ответ» и ссылки между таблицами построены именно
+// на этих сырых числовых ссылках (см. эталон, refreshRawDocTypeRefs).
+function rowsFromTable(table, spec) {
+  var ids = table.id || [];
+  var getters = {};
+  Object.keys(spec).forEach(function (p) { getters[p] = colGetterRaw(table, spec[p]); });
+  var out = [];
+  for (var i = 0; i < ids.length; i++) {
+    var row = { id: ids[i] };
+    Object.keys(getters).forEach(function (p) {
+      var col = getters[p];
+      row[p] = col ? col[i] : null;
+    });
+    out.push(row);
+  }
+  return out;
+}
+
+// ---------- Загрузка данных ----------
+
+function resolveOneTable(actKey, optKey) {
+  var opt = String(state.options[optKey] || '').trim();
+  var candidates = opt ? [opt] : TABLE_CANDIDATES[actKey];
+  return resolveTableId(candidates, state._allTables) || candidates[0];
+}
+
+function resolveAndLoad() {
+  if (state.refreshing) return; // предыдущая загрузка ещё не закончилась — ближайший таймер догонит
+  state.refreshing = true;
+  listTablesSafe().then(function (allTables) {
+    state._allTables = allTables;
+    state.actual = {
+      IN: resolveOneTable('IN', 'incomingTableId'),
+      OUT: resolveOneTable('OUT', 'outgoingTableId'),
+      ORG: resolveOneTable('ORG', 'organizationsTableId'),
+      EMP: resolveOneTable('EMP', 'employeesTableId')
+    };
+    return Promise.all([loadRefs(), loadRegistry('in'), loadRegistry('out')]);
+  }).catch(function (err) {
+    console.error('[correspondence-book] ошибка загрузки данных:', err);
+  }).then(function () { state.refreshing = false; });
+}
+
+function loadRefs() {
+  return Promise.all([
+    grist.docApi.fetchTable(state.actual.ORG),
+    grist.docApi.fetchTable(state.actual.EMP)
+  ]).then(function (tables) {
+    var orgTable = tables[0], empTable = tables[1];
+    var byId = {};
+    if (orgTable) {
+      rowsFromTable(orgTable, { name: COLS.ORG.NAME, contacts: COLS.ORG.CONTACTS }).forEach(function (r) {
+        byId[r.id] = { id: r.id, name: r.name || '', contacts: r.contacts || '' };
+      });
+    }
+    state.orgsById = byId;
+    byId = {};
+    if (empTable) {
+      rowsFromTable(empTable, { name: COLS.EMP.NAME, short: COLS.EMP.SHORT }).forEach(function (r) {
+        byId[r.id] = { id: r.id, name: r.name || '', short: r.short || '' };
+      });
+    }
+    state.empsById = byId;
+    state.refsLoaded = true;
+    fillAllEmployeeSelects();
+  }).catch(function (err) {
+    console.error('[correspondence-book] не удалось загрузить справочники:', err);
+    state.refsLoaded = true; // не вечно показывать «Загрузка…» в автокомплитах
+  });
+}
+
+function loadRegistry(side) {
+  var st = state[side];
+  var actKey = SIDES[side].actKey;
+  var spec = (side === 'in') ? inRowSpec() : outRowSpec();
+  return grist.docApi.fetchTable(state.actual[actKey]).then(function (table) {
+    st.records = rowsFromTable(table, spec);
+    st.loaded = true;
+    st.error = null;
+    rebuildFloors(side);
+    if (side === 'out') rebuildOutIndex(); else rebuildInById();
+    updateConnLabel();
+    renderYearBar(side);
+    updatePreviews();
+    // Не перерисовывать реестр, пока пользователь редактирует строку: пакетное
+    // обновление снесло бы недосохранённые значения полей (эталон перерисовывает
+    // всегда, но у него обновление приходит только по onRecords, а у нас ещё и
+    // 20-секундный таймер).
+    if (st.editId == null) renderRegistry(side);
+  }).catch(function (err) {
+    st.loaded = true;
+    st.error = String(err && err.message ? err.message : err);
+    console.error('[correspondence-book] не удалось загрузить таблицу ' + state.actual[actKey] + ':', err);
+    updateConnLabel();
+    if (st.editId == null) renderRegistry(side);
+  });
+}
+
+// ---------- Индексы и счётчики ----------
+
+function rebuildInById() {
+  var map = {};
+  state.in.records.forEach(function (r) { map[r.id] = r; });
+  state.inById = map;
+}
+
+function rebuildOutIndex() {
+  var map = {};
+  state.out.records.forEach(function (r) {
+    var key = r.related;
+    if (!key) return;
+    if (!map[key]) map[key] = [];
+    map[key].push(r);
+  });
+  state.out.byIncoming = map;
+}
+
+// «Пол» нумерации: максимальный занятый NNN за каждый год. Монотонный (только
+// вверх) — grist/onRecords может ненадолго отстать от собственной только что
+// завершённой записи (круговой рейс до сервера), и без «пола» номер мог бы
+// тихо переиспользоваться (тот же приём, что changeNumberFloor в эталоне).
+function rebuildFloors(side) {
+  var st = state[side];
+  var floors = {};
+  st.records.forEach(function (r) {
+    var m = /^(\d{2})-(\d+)/.exec(String(r.regnum || ''));
+    if (!m) return;
+    var yy = m[1], n = parseInt(m[2], 10);
+    if (!(yy in floors) || n > floors[yy]) floors[yy] = n;
+  });
+  Object.keys(st.floors).forEach(function (yy) {
+    if (!(yy in floors) || st.floors[yy] > floors[yy]) floors[yy] = st.floors[yy];
+  });
+  st.floors = floors;
+}
+
+function bumpFloor(side, yy, n) {
+  if (!yy || isNaN(n)) return;
+  var floors = state[side].floors;
+  if (!(yy in floors) || n > floors[yy]) floors[yy] = n;
+}
+
+function floorOf(side, yy) {
+  var floors = state[side].floors;
+  return (yy in floors) ? floors[yy] : 0;
+}
+
+function fmtInNum(yy, n) { return yy + '-' + padN(n, 3); }
+function fmtOutNum(yy, n, ff) { return yy + '-' + padN(n, 3) + (ff || ''); }
+
+// Максимальный NNN по свежим данным ПРЯМО ПЕРЕД записью — так два человека,
+// почти одновременно нажавшие «Добавить», не получат один номер (каждый
+// пересчитывает максимум по факту непосредственно перед своей записью; тот же
+// подход, что в registerGeneratedDocs эталона).
+function scanMaxNum(rows, prop, yy) {
+  var re = new RegExp('^' + yy + '-(\\d+)');
+  var max = 0;
+  rows.forEach(function (r) {
+    var m = re.exec(String(r[prop] || ''));
+    if (m) { var n = parseInt(m[1], 10); if (n > max) max = n; }
+  });
+  return max;
+}
+
+// FF — краткий код имени из таблицы Employees. ПО ТЗ берётся у ИСПОЛНИТЕЛЯ
+// письма (Executor); если источник нужно сменить (например, на «Кем подписан»),
+// правится ТОЛЬКО эта функция — формат номера 26-014АИ собирается в submitOutgoing
+// через неё же.
+function shortCodeForRegNumber(outRec) {
+  var emp = state.empsById[outRec.executor];
+  return emp ? String(emp.short || '').trim() : '';
+}
+
+// ---------- Grist wiring (как в эталоне) ----------
+
+grist.ready({ requiredAccess: 'full' });
+
+grist.onOptions(function (options) {
+  state.options = Object.assign({}, DEFAULT_OPTIONS, options || {});
+  resolveAndLoad();
+});
+
+// Секцию желательно привязать к таблице Incoming — тогда onRecords даёт
+// мгновенные обновления. Если секция без таблицы-источника, виджет всё равно
+// работает: данные читаются через docApi.fetchTable, а свежесть обеспечивает
+// 20-секундный таймер ниже.
+grist.onRecords(function () {
+  scheduleRefresh();
+});
+
+var refreshTimer = null;
+function scheduleRefresh() {
+  if (refreshTimer) return;
+  refreshTimer = setTimeout(function () { refreshTimer = null; resolveAndLoad(); }, 200);
+}
+setInterval(resolveAndLoad, 20000);
+
+// ---------- Вкладки ----------
+
+function switchTab(tab) {
+  state.activeTab = tab;
+  document.getElementById('tabBtnIn').classList.toggle('active', tab === 'in');
+  document.getElementById('tabBtnOut').classList.toggle('active', tab === 'out');
+  // display:flex вместо display:'': управляем страницами вкладок явно,
+  // у обеих базовый display задан в CSS (#pageIn,#pageOut{display:flex})
+  document.getElementById('pageIn').style.display = (tab === 'in') ? 'flex' : 'none';
+  document.getElementById('pageOut').style.display = (tab === 'out') ? 'flex' : 'none';
+  document.getElementById('main').scrollTop = 0;
+  // Переключение вкладки — повод подтянуть свежие данные (переключение не
+  // перезагружает данные, но догоняет изменения, сделанные коллегами)
+  scheduleRefresh();
+}
+
+function onFilterInInput() { renderRegistry('in'); }
+function onFilterOutInput() { renderRegistry('out'); }
+
+// ---------- Баблы годов (из эталона, в двух экземплярах — по вкладке) ----------
+
+function renderYearBar(side) {
+  var bar = document.getElementById(SIDES[side].els.yearBar);
+  if (!bar) return;
+  var st = state[side];
+  var prevScroll = bar.scrollLeft;
+  var nowYear = new Date().getFullYear();
+  var minYear = nowYear;
+  var maxYear = nowYear;
+  st.records.forEach(function (r) {
+    var y = dateToYear(r.date);
+    if (y == null) return;
+    if (y < minYear) minYear = y;
+    if (y > maxYear) maxYear = y;
+  });
+  bar.innerHTML = '';
+  var allChip = document.createElement('span');
+  allChip.className = 'reg-year-chip' + (st.yearFilter == null ? ' active' : '');
+  allChip.textContent = 'Все';
+  allChip.addEventListener('click', function () { setYearFilter(side, null); });
+  bar.appendChild(allChip);
+  for (var y = maxYear; y >= minYear; y--) {
+    (function (year) {
+      var chip = document.createElement('span');
+      chip.className = 'reg-year-chip' + (st.yearFilter === year ? ' active' : '');
+      chip.textContent = String(year);
+      chip.addEventListener('click', function () { setYearFilter(side, year); });
+      bar.appendChild(chip);
+    })(y);
+  }
+  bar.scrollLeft = prevScroll;
+  updateRegYearScrollBtns(side);
+}
+
+function setYearFilter(side, year) {
+  state[side].yearFilter = year;
+  renderYearBar(side);
+  renderRegistry(side);
+}
+
+function updateRegYearScrollBtns(side) {
+  var bar = document.getElementById(SIDES[side].els.yearBar);
+  var left = document.getElementById(SIDES[side].els.yLeft);
+  var right = document.getElementById(SIDES[side].els.yRight);
+  if (!bar || !left || !right) return;
+  var canScroll = bar.scrollWidth - bar.clientWidth > 1;
+  left.classList.toggle('hidden', !canScroll || bar.scrollLeft <= 0);
+  right.classList.toggle('hidden', !canScroll || bar.scrollLeft >= bar.scrollWidth - bar.clientWidth - 1);
+}
+
+(function initYearBars() {
+  Object.keys(SIDES).forEach(function (side) {
+    var bar = document.getElementById(SIDES[side].els.yearBar);
+    var left = document.getElementById(SIDES[side].els.yLeft);
+    var right = document.getElementById(SIDES[side].els.yRight);
+    if (!bar || !left || !right) return;
+    bar.addEventListener('wheel', function (e) {
+      if (!e.deltaY) return;
+      e.preventDefault();
+      bar.scrollLeft += e.deltaY;
+    }, { passive: false });
+    bar.addEventListener('scroll', function () { updateRegYearScrollBtns(side); });
+    window.addEventListener('resize', function () { updateRegYearScrollBtns(side); });
+    left.addEventListener('click', function () { bar.scrollBy({ left: -120, behavior: 'smooth' }); });
+    right.addEventListener('click', function () { bar.scrollBy({ left: 120, behavior: 'smooth' }); });
+  });
+})();
+
+// ---------- Иконки (из эталона) ----------
+
+function iconButton(cls, svg, title) {
+  var btn = document.createElement('button');
+  btn.className = cls; btn.title = title; btn.innerHTML = svg; btn.type = 'button';
+  return btn;
+}
+function pencilSvg() { return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>'; }
+function checkSvg() { return '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg>'; }
+function xSvg() { return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>'; }
+function downloadSvg() { return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 21h16"/></svg>'; }
+function pdfSvg() { return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 11h3M9 14h6M9 17h6"/></svg>'; }
+function clipSvg() { return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>'; }
+function trashSvg() { return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6M14 11v6"/></svg>'; }
+
+// ---------- Валидация ----------
+
+function markInvalid(el, hintEl, msg) {
+  el.classList.add('invalid');
+  if (hintEl) { hintEl.textContent = msg; hintEl.classList.add('err'); }
+}
+function clearInvalid(el, hintEl) {
+  el.classList.remove('invalid');
+  if (hintEl) { hintEl.textContent = ''; hintEl.classList.remove('err'); }
+}
+
+// ---------- Автокомплит организаций (паттерн ac-wrap из эталона) ----------
+
+function orgNameOf(id) {
+  var o = state.orgsById[id];
+  return o ? (o.name || '') : (id ? ('#' + id) : '');
+}
+function empNameOf(id) {
+  var e = state.empsById[id];
+  return e ? (e.name || '') : (id ? ('#' + id) : '');
+}
+
+// getOrg/setOrg работают с rowId организации (или 0). setOrg обязан сам
+// обновить input и кнопку очистки. onChange — доп. действие после смены
+// (например, перезаполнение зависимого списка фамилий).
+function bindOrgAc(input, drop, clearBtn, getOrg, setOrg, onChange) {
+  function refreshClear() { clearBtn.classList.toggle('on', !!input.value.trim()); }
+  function renderDrop() {
+    var q = input.value.trim().toLowerCase();
+    drop.innerHTML = '';
+    if (!state.refsLoaded) {
+      var loading = document.createElement('div');
+      loading.className = 'ac-item';
+      loading.textContent = 'Загрузка справочника организаций…';
+      drop.appendChild(loading);
+      drop.classList.add('on');
+      return;
+    }
+    var matches = [];
+    Object.keys(state.orgsById).forEach(function (id) {
+      var o = state.orgsById[id];
+      if (!q || (o.name || '').toLowerCase().indexOf(q) !== -1) matches.push(o);
+    });
+    matches = matches.slice(0, 40);
+    if (!matches.length) { drop.classList.remove('on'); return; }
+    matches.forEach(function (o) {
+      var item = document.createElement('div');
+      item.className = 'ac-item';
+      var name = document.createElement('span');
+      name.className = 'ac-name';
+      name.textContent = o.name || '';
+      item.appendChild(name);
+      item.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+        setOrg(o.id);
+        drop.classList.remove('on');
+        refreshClear();
+        if (onChange) onChange();
+      });
+      drop.appendChild(item);
+    });
+    drop.classList.add('on');
+  }
+  input.addEventListener('input', function () {
+    // Ручной набор текста сбрасывает выбор, пока не выбрана организация из списка:
+    // в записи пишется настоящий Reference, а не произвольный текст
+    if (getOrg() && input.value.trim().toLowerCase() !== orgNameOf(getOrg()).toLowerCase()) setOrg(0);
+    refreshClear();
+    renderDrop();
+    if (onChange) onChange();
+  });
+  input.addEventListener('focus', renderDrop);
+  input.addEventListener('blur', function () { setTimeout(function () { drop.classList.remove('on'); }, 120); });
+  clearBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+  clearBtn.addEventListener('click', function () {
+    setOrg(0);
+    input.value = '';
+    refreshClear();
+    drop.classList.remove('on');
+    if (onChange) onChange();
+  });
+  refreshClear();
+}
+
+// ---------- Выпадающие списки сотрудников/писем ----------
+
+function fillEmployeeSelect(sel, valueId) {
+  sel.innerHTML = '';
+  var blank = document.createElement('option');
+  blank.value = '0'; blank.textContent = '—';
+  sel.appendChild(blank);
+  var ids = Object.keys(state.empsById).map(function (id) { return state.empsById[id]; });
+  ids.sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || ''), 'ru'); });
+  ids.forEach(function (e) {
+    var opt = document.createElement('option');
+    opt.value = String(e.id);
+    opt.textContent = e.name || ('#' + e.id);
+    sel.appendChild(opt);
+  });
+  sel.value = String(valueId || 0);
+}
+
+function fillAllEmployeeSelects() {
+  fillEmployeeSelect(document.getElementById('fInTo'), parseInt(document.getElementById('fInTo').value, 10) || 0);
+  fillEmployeeSelect(document.getElementById('fOutSigned'), parseInt(document.getElementById('fOutSigned').value, 10) || 0);
+  fillEmployeeSelect(document.getElementById('fOutExec'), parseInt(document.getElementById('fOutExec').value, 10) || 0);
+}
+
+// Фамилии контактных лиц: столбец Contacts Organizations — фамилии через запятую
+function parseContacts(s) {
+  return String(s || '').split(',').map(function (t) { return t.trim(); }).filter(Boolean);
+}
+
+// Кандидаты для «Фамилия получателя»: фамилии выбранной организации (зависимый
+// список); организация не выбрана или контакты не заполнены — полный список
+// по всем организациям (дедуп по паре фамилия+организация). Поиск — по вводу.
+function recipientOptions(orgId) {
+  var seen = {};
+  var out = [];
+  var contacts = orgId ? parseContacts(state.orgsById[orgId] ? state.orgsById[orgId].contacts : '') : [];
+  if (orgId && contacts.length) {
+    contacts.forEach(function (f) { out.push({ name: f, org: orgNameOf(orgId) }); });
+    return out;
+  }
+  Object.keys(state.orgsById).forEach(function (id) {
+    parseContacts(state.orgsById[id].contacts).forEach(function (f) {
+      var key = f + '|' + id;
+      if (seen[key]) return;
+      seen[key] = true;
+      out.push({ name: f, org: state.orgsById[id].name || '' });
+    });
+  });
+  return out;
+}
+
+// Автокомплит фамилий (тот же паттерн ac-wrap, что у организаций). Значение —
+// текст; его можно и выбрать из списка, и ввести вручную (поле необязательное).
+function bindRecipientAc(input, drop, clearBtn, getOrg) {
+  function refreshClear() { clearBtn.classList.toggle('on', !!input.value.trim()); }
+  function renderDrop() {
+    var q = input.value.trim().toLowerCase();
+    drop.innerHTML = '';
+    if (!state.refsLoaded) {
+      var loading = document.createElement('div');
+      loading.className = 'ac-item';
+      loading.textContent = 'Загрузка справочника организаций…';
+      drop.appendChild(loading);
+      drop.classList.add('on');
+      return;
+    }
+    var matches = recipientOptions(getOrg()).filter(function (o) {
+      return !q || o.name.toLowerCase().indexOf(q) !== -1 || (o.org || '').toLowerCase().indexOf(q) !== -1;
+    }).slice(0, 40);
+    if (!matches.length) { drop.classList.remove('on'); return; }
+    matches.forEach(function (o) {
+      var item = document.createElement('div');
+      item.className = 'ac-item';
+      var name = document.createElement('span');
+      name.className = 'ac-name';
+      name.textContent = o.name + (o.org ? ' — ' + o.org : '');
+      item.appendChild(name);
+      item.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+        input.value = o.name;
+        drop.classList.remove('on');
+        refreshClear();
+      });
+      drop.appendChild(item);
+    });
+    drop.classList.add('on');
+  }
+  input.addEventListener('input', function () { refreshClear(); renderDrop(); });
+  input.addEventListener('focus', renderDrop);
+  input.addEventListener('blur', function () { setTimeout(function () { drop.classList.remove('on'); }, 120); });
+  clearBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+  clearBtn.addEventListener('click', function () {
+    input.value = '';
+    refreshClear();
+    drop.classList.remove('on');
+  });
+  refreshClear();
+}
+
+function byRegNumDesc(a, b) {
+  return String(b.regnum || '').localeCompare(String(a.regnum || ''), undefined, { numeric: true });
+}
+
+function fillRelatedSelect(sel, valueId) {
+  sel.innerHTML = '';
+  var blank = document.createElement('option');
+  blank.value = '0'; blank.textContent = '—';
+  sel.appendChild(blank);
+  var rows = state.in.records.slice().sort(byRegNumDesc);
+  rows.forEach(function (r) {
+    var opt = document.createElement('option');
+    opt.value = String(r.id);
+    opt.textContent = (r.regnum || '#' + r.id) + ' — ' + orgNameOf(r.org) + ' — ' + formatDate(r.date);
+    sel.appendChild(opt);
+  });
+  var want = String(valueId || 0);
+  sel.value = want;
+  if (sel.value !== want) sel.value = '0'; // запись-письмо уже не существует
+}
+
+// ---------- Сброс форм и предпросмотр номеров ----------
+
+// Организация сознательно НЕ сбрасывается: несколько писем одной организации
+// подряд — обычный случай (тот же принцип, что у «Изделия» в эталоне).
+function resetInForm() {
+  document.getElementById('fInDate').value = dateToInputValue(Math.floor(Date.now() / 1000));
+  document.getElementById('fInSenderNum').value = '';
+  document.getElementById('fInSenderDate').value = '';
+  document.getElementById('fInSummary').value = '';
+  document.getElementById('fInTo').value = '0';
+  document.getElementById('fInReplyReq').value = '0';
+  document.getElementById('fInFile').value = '';
+  clearInvalid(document.getElementById('fInDate'), document.getElementById('hintInDate'));
+  clearInvalid(document.getElementById('fInOrgInput'), document.getElementById('hintInOrg'));
+  updatePreviews();
+}
+
+function resetOutForm() {
+  document.getElementById('fOutDate').value = dateToInputValue(Math.floor(Date.now() / 1000));
+  document.getElementById('fOutRecipientInput').value = '';
+  document.getElementById('fOutRecipientClear').classList.remove('on');
+  document.getElementById('fOutSummary').value = '';
+  document.getElementById('fOutSigned').value = '0';
+  document.getElementById('fOutExec').value = '0';
+  document.getElementById('fOutFile').value = '';
+  clearInvalid(document.getElementById('fOutDate'), document.getElementById('hintOutDate'));
+  clearInvalid(document.getElementById('fOutOrgInput'), document.getElementById('hintOutOrg'));
+  clearInvalid(document.getElementById('fOutSigned'), document.getElementById('hintOutSigned'));
+  clearInvalid(document.getElementById('fOutExec'), document.getElementById('hintOutExec'));
+  fillRelatedSelect(document.getElementById('fOutRelated'), 0);
+  updatePreviews();
+}
+
+// Предпросмотр следующего номера в форме (зелёное readonly-поле, как инв. номер
+// в эталоне). Фактический номер при записи пересчитывается по свежим данным.
+function updatePreviews() {
+  var yIn = yyOf(document.getElementById('fInDate').value);
+  document.getElementById('fInRegNum').value = yIn ? fmtInNum(yIn, floorOf('in', yIn) + 1) : '—';
+  var yOut = yyOf(document.getElementById('fOutDate').value);
+  document.getElementById('fOutRegNum').value = yOut ? fmtOutNum(yOut, floorOf('out', yOut) + 1, '') : '—';
+}
+
+// ---------- Вложения (Grist Attachments, как в эталоне) ----------
+
+function uploadAttachment(side, rowId, file) {
+  var actKey = SIDES[side].actKey;
+  var pdfCol = (side === 'in') ? COLS.IN.PDF : COLS.OUT.PDF;
+  return grist.docApi.getAccessToken({ readOnly: false }).then(function (info) {
+    var uploadUrl = info.baseUrl + '/attachments?auth=' + info.token;
+    var formData = new FormData();
+    formData.append('upload', file, file.name);
+    return fetch(uploadUrl, {
+      method: 'POST',
+      body: formData,
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    }).then(function (resp) {
+      if (!resp.ok) throw new Error('Grist вернул ошибку загрузки вложения: ' + resp.status);
+      return resp.json();
+    }).then(function (result) {
+      var attachmentId = result[0];
+      var fields = {};
+      fields[pdfCol] = ['L', attachmentId];
+      return grist.docApi.applyUserActions([['UpdateRecord', state.actual[actKey], rowId, fields]]).then(function () {
+        var rec = findById(side, rowId);
+        if (rec) rec.pdf = [attachmentId];
+      });
+    });
+  }).catch(function (err) {
+    var detail = (err && err.message ? err.message : String(err));
+    showError({ message: 'Не удалось сохранить вложение в Grist: ' + detail });
+  });
+}
+
+function fileNameFromDisposition(header) {
+  if (!header) return null;
+  var m = /filename\*=UTF-8''([^;]+)/i.exec(header);
+  if (m) { try { return decodeURIComponent(m[1]); } catch (e) { /* упадём на обычный filename */ } }
+  m = /filename="?([^";]+)"?/i.exec(header);
+  return m ? m[1] : null;
+}
+
+function downloadPdf(side, r) {
+  var ids = r.pdf || [];
+  if (!ids.length) return;
+  grist.docApi.getAccessToken({ readOnly: true }).then(function (info) {
+    var url = info.baseUrl + '/attachments/' + ids[0] + '/download?auth=' + info.token;
+    return fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+  }).then(function (resp) {
+    if (!resp.ok) throw new Error('Grist вернул ошибку скачивания вложения: ' + resp.status);
+    var name = fileNameFromDisposition(resp.headers.get('Content-Disposition')) || ((r.regnum || 'письмо') + '.pdf');
+    return resp.blob().then(function (blob) { return { blob: blob, name: name }; });
+  }).then(function (pack) {
+    var url = URL.createObjectURL(pack.blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = pack.name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }).catch(showError);
+}
+
+function buildDownloadBtn(side, r) {
+  var ids = r.pdf || [];
+  var btn = iconButton('dl-btn', pdfSvg(), ids.length ? 'Скачать вложение' : 'Вложение не прикреплено');
+  if (!ids.length) {
+    btn.disabled = true;
+  } else {
+    btn.addEventListener('click', function () { downloadPdf(side, r); });
+  }
+  return btn;
+}
+
+function buildDownloadCellContent(side, r) {
+  var wrap = document.createElement('div');
+  wrap.className = 'reg-dl-wrap';
+  wrap.appendChild(buildDownloadBtn(side, r));
+  return wrap;
+}
+
+// Замена/добавление вложения у существующей записи — в режиме редактирования строки
+function buildClipBtn(side, r) {
+  var btn = iconButton('dl-btn clip', clipSvg(), 'Прикрепить или заменить PDF');
+  btn.addEventListener('click', function () {
+    var inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = '.pdf,application/pdf';
+    inp.addEventListener('change', function () {
+      var f = inp.files && inp.files[0];
+      if (!f) return;
+      btn.disabled = true;
+      uploadAttachment(side, r.id, f).then(function () { renderRegistry(side); });
+    });
+    inp.click();
+  });
+  return btn;
+}
+
+// ---------- Добавление записей ----------
+
+function findById(side, id) {
+  var records = state[side].records;
+  for (var i = 0; i < records.length; i++) {
+    if (records[i].id === id) return records[i];
+  }
+  return null;
+}
+
+function submitIncoming() {
+  var fDate = document.getElementById('fInDate');
+  var fOrg = document.getElementById('fInOrgInput');
+  var hintDate = document.getElementById('hintInDate');
+  var hintOrg = document.getElementById('hintInOrg');
+  var ok = true;
+  if (!fDate.value) { markInvalid(fDate, hintDate, 'Обязательное поле'); ok = false; }
+  if (!chosenInOrg) { markInvalid(fOrg, hintOrg, 'Выберите организацию из списка'); ok = false; }
+  if (!ok) return;
+  if (!state.in.loaded) { window.alert('Реестр ещё не загружен — подождите пару секунд.'); return; }
+
+  var btn = document.getElementById('btnAddIn');
+  btn.disabled = true;
+
+  var dateVal = fDate.value;
+  var yy = yyOf(dateVal);
+  var fileInput = document.getElementById('fInFile');
+  var file = fileInput.files && fileInput.files[0];
+  var toId = parseInt(document.getElementById('fInTo').value, 10) || 0;
+
+  grist.docApi.fetchTable(state.actual.IN).then(function (table) {
+    // Максимальный NNN за год — по свежим данным ПРЯМО ПЕРЕД записью
+    // (защита от дублей при одновременной работе, см. эталон)
+    var rows = rowsFromTable(table, { regnum: COLS.IN.REGNUM });
+    var n = scanMaxNum(rows, 'regnum', yy) + 1;
+    var fields = {};
+    fields[COLS.IN.REGNUM] = fmtInNum(yy, n);
+    fields[COLS.IN.DATE] = inputValueToDate(dateVal);
+    fields[COLS.IN.ORG] = chosenInOrg;
+    fields[COLS.IN.SENDER_NUM] = document.getElementById('fInSenderNum').value.trim();
+    fields[COLS.IN.SENDER_DATE] = document.getElementById('fInSenderDate').value.trim();
+    fields[COLS.IN.SUMMARY] = document.getElementById('fInSummary').value.trim();
+    fields[COLS.IN.TO] = toId;
+    fields[COLS.IN.REPLY_REQ] = document.getElementById('fInReplyReq').value === '1';
+    return grist.docApi.applyUserActions([['AddRecord', state.actual.IN, null, fields]]).then(function (res) {
+      var rowId = res && res.retValues && res.retValues[0];
+      var rec = {
+        id: rowId,
+        regnum: fields[COLS.IN.REGNUM],
+        date: fields[COLS.IN.DATE],
+        org: chosenInOrg,
+        senderNum: fields[COLS.IN.SENDER_NUM],
+        senderDate: fields[COLS.IN.SENDER_DATE],
+        summary: fields[COLS.IN.SUMMARY],
+        to: toId,
+        replyReq: fields[COLS.IN.REPLY_REQ],
+        pdf: []
+      };
+      state.in.records.push(rec);
+      rebuildInById();
+      bumpFloor('in', yy, n);
+      resetInForm();
+      renderYearBar('in');
+      renderRegistry('in');
+      if (file) return uploadAttachment('in', rowId, file).then(function () { renderRegistry('in'); });
+    });
+  }).catch(showError).then(function () { btn.disabled = false; });
+}
+
+function submitOutgoing() {
+  var fDate = document.getElementById('fOutDate');
+  var fOrg = document.getElementById('fOutOrgInput');
+  var fSigned = document.getElementById('fOutSigned');
+  var fExec = document.getElementById('fOutExec');
+  var ok = true;
+  if (!fDate.value) { markInvalid(fDate, document.getElementById('hintOutDate'), 'Обязательное поле'); ok = false; }
+  if (!chosenOutOrg) { markInvalid(fOrg, document.getElementById('hintOutOrg'), 'Выберите организацию из списка'); ok = false; }
+  if (fSigned.value === '0') { markInvalid(fSigned, document.getElementById('hintOutSigned'), 'Выберите сотрудника'); ok = false; }
+  if (fExec.value === '0') { markInvalid(fExec, document.getElementById('hintOutExec'), 'Выберите сотрудника'); ok = false; }
+  if (!ok) return;
+  if (!state.out.loaded) { window.alert('Реестр ещё не загружен — подождите пару секунд.'); return; }
+
+  var btn = document.getElementById('btnAddOut');
+  btn.disabled = true;
+
+  var dateVal = fDate.value;
+  var yy = yyOf(dateVal);
+  var fileInput = document.getElementById('fOutFile');
+  var file = fileInput.files && fileInput.files[0];
+  var signedId = parseInt(fSigned.value, 10) || 0;
+  var execId = parseInt(fExec.value, 10) || 0;
+  var relatedId = parseInt(document.getElementById('fOutRelated').value, 10) || 0;
+  var recipient = document.getElementById('fOutRecipientInput').value.trim();
+
+  grist.docApi.fetchTable(state.actual.OUT).then(function (table) {
+    // Счётчик NNN — сквозной в рамках года (независимо от суффикса FF);
+    // максимум берём по свежим данным ПРЯМО ПЕРЕД записью
+    var rows = rowsFromTable(table, { regnum: COLS.OUT.REGNUM });
+    var n = scanMaxNum(rows, 'regnum', yy) + 1;
+    var ff = shortCodeForRegNumber({ executor: execId });
+    var fields = {};
+    fields[COLS.OUT.REGNUM] = fmtOutNum(yy, n, ff);
+    fields[COLS.OUT.DATE] = inputValueToDate(dateVal);
+    fields[COLS.OUT.ORG] = chosenOutOrg;
+    fields[COLS.OUT.RECIPIENT] = recipient;
+    fields[COLS.OUT.SUMMARY] = document.getElementById('fOutSummary').value.trim();
+    fields[COLS.OUT.SIGNED] = signedId;
+    fields[COLS.OUT.EXEC] = execId;
+    fields[COLS.OUT.RELATED] = relatedId;
+    return grist.docApi.applyUserActions([['AddRecord', state.actual.OUT, null, fields]]).then(function (res) {
+      var rowId = res && res.retValues && res.retValues[0];
+      var rec = {
+        id: rowId,
+        regnum: fields[COLS.OUT.REGNUM],
+        date: fields[COLS.OUT.DATE],
+        org: chosenOutOrg,
+        recipient: recipient,
+        summary: fields[COLS.OUT.SUMMARY],
+        signed: signedId,
+        exec: execId,
+        related: relatedId,
+        pdf: []
+      };
+      state.out.records.push(rec);
+      rebuildOutIndex();
+      bumpFloor('out', yy, n);
+      resetOutForm();
+      renderYearBar('out');
+      renderRegistry('out');
+      if (file) return uploadAttachment('out', rowId, file).then(function () { renderRegistry('out'); });
+    });
+  }).catch(showError).then(function () { btn.disabled = false; });
+}
+
+// ---------- Индикатор «Ответ» и связи между вкладками ----------
+
+function repliesFor(incomingId) {
+  return state.out.byIncoming[incomingId] || [];
+}
+
+// 'off' — ответ не требуется (серый), 'wait' — требуется, но ответа ещё нет
+// (красный), 'done' — ответ дан (зелёный + рег. номера ответов).
+// Вычисление на клиенте: ReplyRequired == true И нет ни одной записи Outgoing
+// со ссылкой на это письмо (по ТЗ).
+function replyState(r) {
+  if (!r.replyReq) return 'off';
+  return repliesFor(r.id).length ? 'done' : 'wait';
+}
+
+function regnumOfId(side, id) {
+  var rec = findById(side, id);
+  if (rec && rec.regnum) return rec.regnum;
+  return '#' + id;
+}
+
+function buildReplyCell(r) {
+  var wrap = document.createElement('div');
+  wrap.className = 'reg-reply-wrap';
+  var st = replyState(r);
+  var sq = document.createElement('span');
+  sq.className = 'reply-sq ' + (st === 'wait' ? 'red' : (st === 'done' ? 'grn' : 'gray'));
+  if (st === 'wait') sq.title = 'Ответ требуется — ответа ещё нет';
+  else if (st === 'done') sq.title = 'Ответ дан';
+  else sq.title = 'Ответ не требуется';
+  wrap.appendChild(sq);
+  if (st === 'done') {
+    repliesFor(r.id).forEach(function (rep) {
+      var link = document.createElement('span');
+      link.className = 'reply-link';
+      link.textContent = rep.regnum || ('#' + rep.id);
+      link.title = 'Открыть ответ в «Исходящих»';
+      link.addEventListener('click', function (e) {
+        e.stopPropagation();
+        openOutForIncoming(r.id);
+      });
+      wrap.appendChild(link);
+    });
+  }
+  return wrap;
+}
+
+// Переход на вкладку «Исходящие» с программным фильтром по письму (плашка)
+function openOutForIncoming(incomingId) {
+  state.out.pin = incomingId;
+  switchTab('out');
+  renderRegistry('out');
+}
+
+// Переход на вкладку «Входящие» с фильтром по конкретному письму (плашка)
+function openInForIncoming(incomingId) {
+  state.in.pin = incomingId;
+  switchTab('in');
+  renderRegistry('in');
+}
+
+function updatePinChip(side) {
+  var els = SIDES[side].els;
+  var chip = document.getElementById(els.pin);
+  var lbl = document.getElementById(els.pinLbl);
+  var st = state[side];
+  if (st.pin == null) { chip.hidden = true; return; }
+  chip.hidden = false;
+  lbl.textContent = (side === 'in')
+    ? ('Фильтр: письмо ' + regnumOfId('in', st.pin))
+    : ('Фильтр: ответы на ' + regnumOfId('in', st.pin));
+}
+
+function clearPin(side) {
+  state[side].pin = null;
+  renderRegistry(side);
+}
+
+// «Создать ответ»: открывает форму исходящего с предзаполненным
+// полем «Входящее письмо» (по ТЗ)
+function prefillOutReply(inRec) {
+  switchTab('out');
+  resetOutForm();
+  fillRelatedSelect(document.getElementById('fOutRelated'), inRec.id);
+  document.getElementById('main').scrollTop = 0;
+}
+
+// ---------- Удаление ----------
+
+function deleteRecord(side, r) {
+  var actKey = SIDES[side].actKey;
+  if (!window.confirm('Удалить запись «' + (r.regnum || '#' + r.id) + '»?')) return;
+  grist.docApi.applyUserActions([['DeleteRecord', state.actual[actKey], r.id]]).then(function () {
+    var st = state[side];
+    st.records = st.records.filter(function (x) { return x.id !== r.id; });
+    if (st.editId === r.id) st.editId = null;
+    rebuildFloors(side);
+    if (side === 'out') rebuildOutIndex(); else rebuildInById();
+    updateConnLabel();
+    renderYearBar(side);
+    renderRegistry(side);
+    updatePreviews();
+  }).catch(showError);
+}
+
+// ---------- Реестр (таблица + инлайн-редактирование) ----------
+
+function rowHaystack(side, r) {
+  if (side === 'in') {
+    return [r.regnum, orgNameOf(r.org), r.senderNum, r.senderDate, r.summary, empNameOf(r.to),
+      repliesFor(r.id).map(function (x) { return x.regnum; }).join(' ')]
+      .map(function (v) { return String(v || '').toLowerCase(); }).join(' ');
+  }
+  return [r.regnum, orgNameOf(r.org), r.recipient, r.summary, empNameOf(r.signed), empNameOf(r.exec),
+    r.related ? regnumOfId('in', r.related) : '']
+    .map(function (v) { return String(v || '').toLowerCase(); }).join(' ');
+}
+
+function buildActionsCell(side, r) {
+  var td = document.createElement('td');
+  td.className = 'reg-actions';
+  var wrap = document.createElement('span');
+  wrap.className = 'reg-actions-wrap';
+  var editBtn = iconButton('cell-edit-btn', pencilSvg(), 'Редактировать');
+  editBtn.addEventListener('click', function () {
+    state[side].editId = r.id;
+    renderRegistry(side);
+  });
+  var delBtn = iconButton('cell-edit-btn cancel', trashSvg(), 'Удалить');
+  delBtn.addEventListener('click', function () { deleteRecord(side, r); });
+  wrap.appendChild(editBtn);
+  wrap.appendChild(delBtn);
+  td.appendChild(wrap);
+  return td;
+}
+
+function buildRelatedCell(r) {
+  var wrap = document.createElement('div');
+  wrap.className = 'reg-reply-wrap';
+  if (r.related) {
+    var link = document.createElement('span');
+    link.className = 'reg-dn link';
+    link.textContent = regnumOfId('in', r.related);
+    link.title = 'Открыть это письмо в «Входящих»';
+    link.addEventListener('click', function (e) {
+      e.stopPropagation();
+      openInForIncoming(r.related);
+    });
+    wrap.appendChild(link);
+  }
+  return wrap;
+}
+
+function registryHead(colgroupHtml, columnsHtml) {
+  return '<colgroup>' + colgroupHtml + '</colgroup>' +
+    '<thead><tr>' + columnsHtml + '</tr></thead><tbody></tbody>';
+}
+
+function renderRegistry(side) {
+  var cfg = SIDES[side];
+  var st = state[side];
+  var countEl = document.getElementById(cfg.els.count);
+  var body = document.getElementById(cfg.els.body);
+  countEl.textContent = st.records.length;
+  updatePinChip(side);
+
+  if (st.error) {
+    body.innerHTML = '<div class="reg-empty">Не удалось загрузить таблицу «' +
+      escapeHtml(state.actual[cfg.actKey] || '?') + '»: ' + escapeHtml(st.error) +
+      '<br>Проверьте схему документа (см. README виджета) или настройки виджета.</div>';
+    return;
+  }
+
+  var q = (document.getElementById(cfg.els.filter).value || '').trim().toLowerCase();
+  var rows = st.records.slice().sort(byRegNumDesc);
+  if (q) {
+    rows = rows.filter(function (r) { return rowHaystack(side, r).indexOf(q) !== -1; });
+  }
+  if (st.yearFilter != null) {
+    rows = rows.filter(function (r) { return dateToYear(r.date) === st.yearFilter; });
+  }
+  if (st.pin != null) {
+    rows = rows.filter(side === 'in'
+      ? function (r) { return r.id === st.pin; }
+      : function (r) { return r.related === st.pin; });
+  }
+
+  if (!rows.length) {
+    body.innerHTML = '<div class="reg-empty">' + (st.records.length
+      ? 'Ничего не найдено'
+      : (side === 'in' ? 'Входящих писем пока нет — заполните форму выше' : 'Исходящих писем пока нет — заполните форму выше')) + '</div>';
+    return;
+  }
+
+  var table = document.createElement('table');
+  table.className = 'reg-table';
+  if (side === 'in') {
+    table.innerHTML = registryHead(
+      '<col style="width:30px"><col style="width:8%"><col style="width:7%"><col style="width:12%"><col style="width:8%"><col style="width:8%"><col style="width:27%"><col style="width:10%"><col style="width:15%"><col style="width:5%">',
+      '<th class="reg-dl-head" title="Скачать вложение">' + downloadSvg() + '</th>' +
+      '<th>Рег. номер</th><th>Дата</th><th>Организация (контрагент)</th>' +
+      '<th>Исх. номер</th><th>Дата исх.</th><th style="text-align:left">Краткое содержание</th>' +
+      '<th>Кому</th><th>Ответ</th><th></th>'
+    );
+  } else {
+    table.innerHTML = registryHead(
+      '<col style="width:30px"><col style="width:8%"><col style="width:7%"><col style="width:12%"><col style="width:9%"><col style="width:28%"><col style="width:10%"><col style="width:10%"><col style="width:11%"><col style="width:5%">',
+      '<th class="reg-dl-head" title="Скачать вложение">' + downloadSvg() + '</th>' +
+      '<th>Рег. номер</th><th>Дата</th><th>Организация</th>' +
+      '<th>Фамилия получателя</th><th style="text-align:left">Краткое содержание</th>' +
+      '<th>Кем подписан</th><th>Исполнитель</th><th>Вх. письмо</th><th></th>'
+    );
+  }
+  var tbody = table.querySelector('tbody');
+
+  rows.forEach(function (r) {
+    var tr = document.createElement('tr');
+    if (st.editId === r.id) {
+      tr.appendChild((side === 'in') ? editableRowIn(r) : editableRowOut(r));
+    } else if (side === 'in') {
+      tr.innerHTML =
+        '<td class="reg-dl"></td><td class="reg-dn"></td><td class="reg-date"></td><td></td>' +
+        '<td class="reg-mono"></td><td class="reg-date"></td><td class="reg-name"></td>' +
+        '<td></td><td class="reg-reply"></td><td class="reg-actions"></td>';
+      var c = tr.children;
+      c[0].appendChild(buildDownloadCellContent(side, r));
+      c[1].textContent = r.regnum || '';
+      c[2].textContent = formatDate(r.date);
+      c[3].textContent = orgNameOf(r.org);
+      c[4].textContent = r.senderNum || '';
+      c[5].textContent = r.senderDate || '';
+      c[6].textContent = r.summary || '';
+      c[7].textContent = empNameOf(r.to);
+      c[8].appendChild(buildReplyCell(r));
+      c[9].appendChild(buildActionsCellContent(side, r));
+      bindRowDblClick(tr, side, r);
+    } else {
+      tr.innerHTML =
+        '<td class="reg-dl"></td><td class="reg-dn"></td><td class="reg-date"></td><td></td>' +
+        '<td></td><td class="reg-name"></td><td></td><td></td><td class="reg-reply"></td><td class="reg-actions"></td>';
+      var c = tr.children;
+      c[0].appendChild(buildDownloadCellContent(side, r));
+      c[1].textContent = r.regnum || '';
+      c[2].textContent = formatDate(r.date);
+      c[3].textContent = orgNameOf(r.org);
+      c[4].textContent = r.recipient || '';
+      c[5].textContent = r.summary || '';
+      c[6].textContent = empNameOf(r.signed);
+      c[7].textContent = empNameOf(r.exec);
+      c[8].appendChild(buildRelatedCell(r));
+      c[9].appendChild(buildActionsCellContent(side, r));
+      bindRowDblClick(tr, side, r);
+    }
+    tbody.appendChild(tr);
+  });
+
+  body.innerHTML = '';
+  body.appendChild(table);
+}
+
+function buildActionsCellContent(side, r) {
+  return buildActionsCell(side, r);
+}
+
+// Редактирование строки по двойному клику или кнопке-карандашу (как в эталоне).
+// Клик по кнопкам/ссылкам внутри строки двойным кликом не считается.
+function bindRowDblClick(tr, side, r) {
+  tr.addEventListener('dblclick', function (e) {
+    if (e.target && e.target.closest && e.target.closest('button, .reply-link, .reg-dn.link')) return;
+    state[side].editId = r.id;
+    renderRegistry(side);
+  });
+}
+
+// ---------- Инлайн-редактирование: ВХОДЯЩЕЕ ----------
+
+function editableRowIn(r) {
+  var frag = document.createDocumentFragment();
+  var localOrg = r.org || 0;
+
+  var tdDl = document.createElement('td');
+  tdDl.className = 'reg-dl';
+  var dlWrap = document.createElement('div');
+  dlWrap.className = 'reg-dl-wrap';
+  dlWrap.appendChild(buildDownloadBtn('in', r));
+  dlWrap.appendChild(buildClipBtn('in', r));
+  tdDl.appendChild(dlWrap);
+  frag.appendChild(tdDl);
+
+  var tdNum = document.createElement('td');
+  tdNum.className = 'reg-dn';
+  tdNum.textContent = r.regnum || '';
+  frag.appendChild(tdNum);
+
+  var tdDate = document.createElement('td');
+  tdDate.className = 'reg-date';
+  var inDate = document.createElement('input');
+  inDate.type = 'date';
+  inDate.className = 'form-input mono';
+  inDate.value = dateToInputValue(r.date);
+  tdDate.appendChild(inDate);
+  frag.appendChild(tdDate);
+
+  var tdOrg = document.createElement('td');
+  var orgWrap = document.createElement('span');
+  orgWrap.className = 'ac-wrap';
+  var orgInput = document.createElement('input');
+  orgInput.className = 'form-input';
+  orgInput.placeholder = 'Найти организацию…';
+  orgInput.autocomplete = 'off';
+  var orgClear = document.createElement('button');
+  orgClear.type = 'button';
+  orgClear.className = 'ac-clear-btn';
+  orgClear.innerHTML = xSvg();
+  orgClear.title = 'Очистить';
+  var orgDrop = document.createElement('div');
+  orgDrop.className = 'ac-drop';
+  orgWrap.appendChild(orgInput);
+  orgWrap.appendChild(orgClear);
+  orgWrap.appendChild(orgDrop);
+  tdOrg.appendChild(orgWrap);
+  frag.appendChild(tdOrg);
+  bindOrgAc(orgInput, orgDrop, orgClear,
+    function () { return localOrg; },
+    function (v) {
+      localOrg = v;
+      orgInput.value = v ? orgNameOf(v) : '';
+      orgClear.classList.toggle('on', !!orgInput.value.trim());
+    },
+    null);
+  orgInput.value = localOrg ? orgNameOf(localOrg) : '';
+  orgClear.classList.toggle('on', !!orgInput.value.trim());
+
+  var tdSenderNum = document.createElement('td');
+  var inSenderNum = document.createElement('input');
+  inSenderNum.className = 'form-input mono';
+  inSenderNum.value = r.senderNum || '';
+  tdSenderNum.appendChild(inSenderNum);
+  frag.appendChild(tdSenderNum);
+
+  var tdSenderDate = document.createElement('td');
+  var inSenderDate = document.createElement('input');
+  inSenderDate.className = 'form-input';
+  inSenderDate.value = r.senderDate || '';
+  tdSenderDate.appendChild(inSenderDate);
+  frag.appendChild(tdSenderDate);
+
+  var tdSummary = document.createElement('td');
+  var inSummary = document.createElement('textarea');
+  inSummary.className = 'form-textarea';
+  inSummary.value = r.summary || '';
+  tdSummary.appendChild(inSummary);
+  frag.appendChild(tdSummary);
+
+  var tdTo = document.createElement('td');
+  var inTo = document.createElement('select');
+  inTo.className = 'form-select';
+  fillEmployeeSelect(inTo, r.to || 0);
+  tdTo.appendChild(inTo);
+  frag.appendChild(tdTo);
+
+  var tdReply = document.createElement('td');
+  var replySel = document.createElement('select');
+  replySel.className = 'form-select';
+  var optNo = document.createElement('option'); optNo.value = '0'; optNo.textContent = 'Нет';
+  var optYes = document.createElement('option'); optYes.value = '1'; optYes.textContent = 'Да';
+  replySel.appendChild(optNo); replySel.appendChild(optYes);
+  replySel.value = r.replyReq ? '1' : '0';
+  var replyBtn = iconButton('btn-mini btn-secondary', '', 'Создать ответ: откроет форму исходящего с этим письмом');
+  replyBtn.textContent = 'Создать ответ';
+  replyBtn.style.display = (replySel.value === '1') ? 'inline-flex' : 'none';
+  replySel.addEventListener('change', function () {
+    replyBtn.style.display = (replySel.value === '1') ? 'inline-flex' : 'none';
+  });
+  replyBtn.addEventListener('click', function () { prefillOutReply(r); });
+  var replyWrap = document.createElement('div');
+  replyWrap.className = 'reg-reply-wrap';
+  replyWrap.appendChild(replySel);
+  replyWrap.appendChild(replyBtn);
+  tdReply.appendChild(replyWrap);
+  frag.appendChild(tdReply);
+
+  var tdActions = document.createElement('td');
+  tdActions.className = 'reg-actions';
+  var saveBtn = iconButton('cell-edit-btn save', checkSvg(), 'Сохранить');
+  var cancelBtn = iconButton('cell-edit-btn cancel', xSvg(), 'Отмена');
+  var actionsWrap = document.createElement('span');
+  actionsWrap.className = 'reg-actions-wrap';
+  actionsWrap.appendChild(saveBtn);
+  actionsWrap.appendChild(cancelBtn);
+  tdActions.appendChild(actionsWrap);
+  frag.appendChild(tdActions);
+
+  saveBtn.addEventListener('click', function () {
+    if (!inDate.value) { window.alert('Укажите дату.'); inDate.focus(); return; }
+    if (!localOrg) { window.alert('Выберите организацию.'); orgInput.focus(); return; }
+    saveBtn.disabled = true;
+    var fields = {};
+    fields[COLS.IN.DATE] = inputValueToDate(inDate.value);
+    fields[COLS.IN.ORG] = localOrg;
+    fields[COLS.IN.SENDER_NUM] = inSenderNum.value.trim();
+    fields[COLS.IN.SENDER_DATE] = inSenderDate.value.trim();
+    fields[COLS.IN.SUMMARY] = inSummary.value.trim();
+    fields[COLS.IN.TO] = parseInt(inTo.value, 10) || 0;
+    fields[COLS.IN.REPLY_REQ] = replySel.value === '1';
+    grist.docApi.applyUserActions([['UpdateRecord', state.actual.IN, r.id, fields]]).then(function () {
+      r.date = fields[COLS.IN.DATE];
+      r.org = localOrg;
+      r.senderNum = fields[COLS.IN.SENDER_NUM];
+      r.senderDate = fields[COLS.IN.SENDER_DATE];
+      r.summary = fields[COLS.IN.SUMMARY];
+      r.to = fields[COLS.IN.TO];
+      r.replyReq = fields[COLS.IN.REPLY_REQ];
+      state.in.editId = null;
+      scheduleRefresh();
+      renderRegistry('in');
+    }).catch(function (err) {
+      saveBtn.disabled = false;
+      showError(err);
+    });
+  });
+  cancelBtn.addEventListener('click', function () {
+    state.in.editId = null;
+    renderRegistry('in');
+  });
+
+  return frag;
+}
+
+// ---------- Инлайн-редактирование: ИСХОДЯЩЕЕ ----------
+
+function editableRowOut(r) {
+  var frag = document.createDocumentFragment();
+  var localOrg = r.org || 0;
+
+  var tdDl = document.createElement('td');
+  tdDl.className = 'reg-dl';
+  var dlWrap = document.createElement('div');
+  dlWrap.className = 'reg-dl-wrap';
+  dlWrap.appendChild(buildDownloadBtn('out', r));
+  dlWrap.appendChild(buildClipBtn('out', r));
+  tdDl.appendChild(dlWrap);
+  frag.appendChild(tdDl);
+
+  var tdNum = document.createElement('td');
+  tdNum.className = 'reg-dn';
+  tdNum.textContent = r.regnum || '';
+  frag.appendChild(tdNum);
+
+  var tdDate = document.createElement('td');
+  tdDate.className = 'reg-date';
+  var inDate = document.createElement('input');
+  inDate.type = 'date';
+  inDate.className = 'form-input mono';
+  inDate.value = dateToInputValue(r.date);
+  tdDate.appendChild(inDate);
+  frag.appendChild(tdDate);
+
+  var tdOrg = document.createElement('td');
+  var orgWrap = document.createElement('span');
+  orgWrap.className = 'ac-wrap';
+  var orgInput = document.createElement('input');
+  orgInput.className = 'form-input';
+  orgInput.placeholder = 'Найти организацию…';
+  orgInput.autocomplete = 'off';
+  var orgClear = document.createElement('button');
+  orgClear.type = 'button';
+  orgClear.className = 'ac-clear-btn';
+  orgClear.innerHTML = xSvg();
+  orgClear.title = 'Очистить';
+  var orgDrop = document.createElement('div');
+  orgDrop.className = 'ac-drop';
+  orgWrap.appendChild(orgInput);
+  orgWrap.appendChild(orgClear);
+  orgWrap.appendChild(orgDrop);
+  tdOrg.appendChild(orgWrap);
+  frag.appendChild(tdOrg);
+  bindOrgAc(orgInput, orgDrop, orgClear,
+    function () { return localOrg; },
+    function (v) {
+      localOrg = v;
+      orgInput.value = v ? orgNameOf(v) : '';
+      orgClear.classList.toggle('on', !!orgInput.value.trim());
+    },
+    null);
+  orgInput.value = localOrg ? orgNameOf(localOrg) : '';
+  orgClear.classList.toggle('on', !!orgInput.value.trim());
+
+  var tdRecipient = document.createElement('td');
+  var recWrap = document.createElement('span');
+  recWrap.className = 'ac-wrap';
+  var recInput = document.createElement('input');
+  recInput.className = 'form-input';
+  recInput.placeholder = 'Фамилия…';
+  recInput.autocomplete = 'off';
+  var recClear = document.createElement('button');
+  recClear.type = 'button';
+  recClear.className = 'ac-clear-btn';
+  recClear.innerHTML = xSvg();
+  recClear.title = 'Очистить';
+  var recDrop = document.createElement('div');
+  recDrop.className = 'ac-drop';
+  recWrap.appendChild(recInput);
+  recWrap.appendChild(recClear);
+  recWrap.appendChild(recDrop);
+  tdRecipient.appendChild(recWrap);
+  frag.appendChild(tdRecipient);
+  bindRecipientAc(recInput, recDrop, recClear, function () { return localOrg; });
+  recInput.value = r.recipient || '';
+  recClear.classList.toggle('on', !!recInput.value.trim());
+
+  var tdSummary = document.createElement('td');
+  var inSummary = document.createElement('textarea');
+  inSummary.className = 'form-textarea';
+  inSummary.value = r.summary || '';
+  tdSummary.appendChild(inSummary);
+  frag.appendChild(tdSummary);
+
+  var tdSigned = document.createElement('td');
+  var inSigned = document.createElement('select');
+  inSigned.className = 'form-select';
+  fillEmployeeSelect(inSigned, r.signed || 0);
+  tdSigned.appendChild(inSigned);
+  frag.appendChild(tdSigned);
+
+  var tdExec = document.createElement('td');
+  var inExec = document.createElement('select');
+  inExec.className = 'form-select';
+  fillEmployeeSelect(inExec, r.exec || 0);
+  tdExec.appendChild(inExec);
+  frag.appendChild(tdExec);
+
+  var tdRelated = document.createElement('td');
+  var inRelated = document.createElement('select');
+  inRelated.className = 'form-select';
+  fillRelatedSelect(inRelated, r.related || 0);
+  tdRelated.appendChild(inRelated);
+  frag.appendChild(tdRelated);
+
+  var tdActions = document.createElement('td');
+  tdActions.className = 'reg-actions';
+  var saveBtn = iconButton('cell-edit-btn save', checkSvg(), 'Сохранить');
+  var cancelBtn = iconButton('cell-edit-btn cancel', xSvg(), 'Отмена');
+  var actionsWrap = document.createElement('span');
+  actionsWrap.className = 'reg-actions-wrap';
+  actionsWrap.appendChild(saveBtn);
+  actionsWrap.appendChild(cancelBtn);
+  tdActions.appendChild(actionsWrap);
+  frag.appendChild(tdActions);
+
+  saveBtn.addEventListener('click', function () {
+    if (!inDate.value) { window.alert('Укажите дату.'); inDate.focus(); return; }
+    if (!localOrg) { window.alert('Выберите организацию.'); orgInput.focus(); return; }
+    if (inSigned.value === '0') { window.alert('Выберите, кем подписан.'); inSigned.focus(); return; }
+    if (inExec.value === '0') { window.alert('Выберите исполнителя.'); inExec.focus(); return; }
+    saveBtn.disabled = true;
+    var fields = {};
+    fields[COLS.OUT.DATE] = inputValueToDate(inDate.value);
+    fields[COLS.OUT.ORG] = localOrg;
+    fields[COLS.OUT.RECIPIENT] = recInput.value.trim();
+    fields[COLS.OUT.SUMMARY] = inSummary.value.trim();
+    fields[COLS.OUT.SIGNED] = parseInt(inSigned.value, 10) || 0;
+    fields[COLS.OUT.EXEC] = parseInt(inExec.value, 10) || 0;
+    fields[COLS.OUT.RELATED] = parseInt(inRelated.value, 10) || 0;
+    grist.docApi.applyUserActions([['UpdateRecord', state.actual.OUT, r.id, fields]]).then(function () {
+      r.date = fields[COLS.OUT.DATE];
+      r.org = localOrg;
+      r.recipient = fields[COLS.OUT.RECIPIENT];
+      r.summary = fields[COLS.OUT.SUMMARY];
+      r.signed = fields[COLS.OUT.SIGNED];
+      r.exec = fields[COLS.OUT.EXEC];
+      r.related = fields[COLS.OUT.RELATED];
+      state.out.editId = null;
+      scheduleRefresh();
+      renderRegistry('out');
+    }).catch(function (err) {
+      saveBtn.disabled = false;
+      showError(err);
+    });
+  });
+  cancelBtn.addEventListener('click', function () {
+    state.out.editId = null;
+    renderRegistry('out');
+  });
+
+  return frag;
+}
+
+// ---------- Настройки (slide-over, как в эталоне) ----------
+
+var overlay = document.getElementById('overlay');
+var settingsPanel = document.getElementById('settingsPanel');
+
+document.getElementById('btnSettings').addEventListener('click', openSettings);
+document.getElementById('settingsClose').addEventListener('click', closeSettings);
+document.getElementById('settingsCancel').addEventListener('click', closeSettings);
+overlay.addEventListener('click', closeSettings);
+
+function openSettings() {
+  document.getElementById('sIncomingTable').value = state.options.incomingTableId || '';
+  document.getElementById('sOutgoingTable').value = state.options.outgoingTableId || '';
+  document.getElementById('sOrganizationsTable').value = state.options.organizationsTableId || '';
+  document.getElementById('sEmployeesTable').value = state.options.employeesTableId || '';
+  overlay.classList.add('on');
+  settingsPanel.classList.add('on');
+}
+function closeSettings() {
+  overlay.classList.remove('on');
+  settingsPanel.classList.remove('on');
+}
+document.getElementById('settingsSave').addEventListener('click', function () {
+  var newOptions = {
+    incomingTableId: document.getElementById('sIncomingTable').value.trim(),
+    outgoingTableId: document.getElementById('sOutgoingTable').value.trim(),
+    organizationsTableId: document.getElementById('sOrganizationsTable').value.trim(),
+    employeesTableId: document.getElementById('sEmployeesTable').value.trim()
+  };
+  grist.setOption('incomingTableId', newOptions.incomingTableId);
+  grist.setOption('outgoingTableId', newOptions.outgoingTableId);
+  grist.setOption('organizationsTableId', newOptions.organizationsTableId);
+  grist.setOption('employeesTableId', newOptions.employeesTableId);
+  state.options = newOptions;
+  closeSettings();
+  resolveAndLoad();
+});
+
+// ---------- Формы: автокомплиты, зависимые списки, валидация ----------
+
+bindOrgAc(
+  document.getElementById('fInOrgInput'),
+  document.getElementById('fInOrgDrop'),
+  document.getElementById('fInOrgClear'),
+  function () { return chosenInOrg; },
+  function (v) {
+    chosenInOrg = v;
+    document.getElementById('fInOrgInput').value = v ? orgNameOf(v) : '';
+    document.getElementById('fInOrgClear').classList.toggle('on', !!document.getElementById('fInOrgInput').value.trim());
+    clearInvalid(document.getElementById('fInOrgInput'), document.getElementById('hintInOrg'));
+  },
+  null
+);
+
+bindOrgAc(
+  document.getElementById('fOutOrgInput'),
+  document.getElementById('fOutOrgDrop'),
+  document.getElementById('fOutOrgClear'),
+  function () { return chosenOutOrg; },
+  function (v) {
+    chosenOutOrg = v;
+    document.getElementById('fOutOrgInput').value = v ? orgNameOf(v) : '';
+    document.getElementById('fOutOrgClear').classList.toggle('on', !!document.getElementById('fOutOrgInput').value.trim());
+    clearInvalid(document.getElementById('fOutOrgInput'), document.getElementById('hintOutOrg'));
+    // Организация сменилась — прошлая фамилия получателя могла относиться
+    // к другому контрагенту, начинаем с чистого поля
+    document.getElementById('fOutRecipientInput').value = '';
+    document.getElementById('fOutRecipientClear').classList.remove('on');
+  },
+  null
+);
+
+// Автокомплит фамилий получателя (зависим от выбранной организации)
+bindRecipientAc(
+  document.getElementById('fOutRecipientInput'),
+  document.getElementById('fOutRecipientDrop'),
+  document.getElementById('fOutRecipientClear'),
+  function () { return chosenOutOrg; }
+);
+
+document.getElementById('fInDate').addEventListener('change', function () {
+  clearInvalid(this, document.getElementById('hintInDate'));
+  updatePreviews();
+});
+document.getElementById('fOutDate').addEventListener('change', function () {
+  clearInvalid(this, document.getElementById('hintOutDate'));
+  updatePreviews();
+});
+document.getElementById('fInOrgInput').addEventListener('input', function () {
+  clearInvalid(this, document.getElementById('hintInOrg'));
+});
+document.getElementById('fOutOrgInput').addEventListener('input', function () {
+  clearInvalid(this, document.getElementById('hintOutOrg'));
+});
+document.getElementById('fOutSigned').addEventListener('change', function () {
+  clearInvalid(this, document.getElementById('hintOutSigned'));
+});
+document.getElementById('fOutExec').addEventListener('change', function () {
+  clearInvalid(this, document.getElementById('hintOutExec'));
+});
+
+document.getElementById('regInPinX').addEventListener('click', function () { clearPin('in'); });
+document.getElementById('regOutPinX').addEventListener('click', function () { clearPin('out'); });
+
+// ---------- Инициализация ----------
+
+resetInForm();
+resetOutForm();
+// Deep-link: адрес с #out открывается сразу на вкладке «Исходящие»
+switchTab(location.hash === '#out' ? 'out' : 'in');
+resolveAndLoad();
+
+</script>
+</body>
+</html>
