@@ -192,9 +192,9 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
     <div class="panel">
       <div class="ph"><span class="ph-title">Регистрация входящего письма</span></div>
       <div class="pb">
-        <!-- ВСЕ поля входящего — в ОДНОЙ строке (по ТЗ): организация сжата
-             (0.67fr), ответ — узкое поле (~8 символов) -->
-        <div class="form-row" style="grid-template-columns:130px 120px 0.67fr 0.5fr 120px 0.33fr 78px">
+        <!-- ВСЕ поля входящего — в ОДНОЙ строке (по ТЗ): рег.номер сжат на 40%
+             (78px), освобождённое место отдано «Кому» (0.41fr) -->
+        <div class="form-row" style="grid-template-columns:78px 120px 0.67fr 0.5fr 120px 0.41fr 78px">
           <div class="form-group">
             <label class="form-label">Рег. номер</label>
             <input class="form-input formed-num" id="fInRegNum" readonly value="—">
@@ -302,7 +302,11 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
     <div class="panel">
       <div class="ph"><span class="ph-title">Регистрация исходящего письма</span></div>
       <div class="pb">
-        <div class="form-row" style="grid-template-columns:130px 120px 1.4fr 1fr;margin-bottom:0">
+        <!-- ВСЕ поля исходящего — в ОДНОЙ строке (по ТЗ): рег.номер сжат до 78px,
+             «в ответ» такой же ширины; получатель/исполнитель/кем подписан —
+             одной ширины (1fr); порядок: рег.номер, дата, организация,
+             получатель, исполнитель, кем подписан, в ответ -->
+        <div class="form-row" style="grid-template-columns:78px 120px 1.4fr 1fr 1fr 1fr 78px">
           <div class="form-group">
             <label class="form-label">Рег. номер</label>
             <input class="form-input formed-num" id="fOutRegNum" readonly value="—">
@@ -324,28 +328,25 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
             <span class="form-hint" id="hintOutOrg"></span>
           </div>
           <div class="form-group">
-            <label class="form-label">Входящее письмо</label>
+            <label class="form-label">Получатель</label>
             <div class="ac-wrap">
-              <input class="form-input" id="fOutRelatedInput" placeholder="Рег. номер или поиск…" autocomplete="off">
-              <button type="button" class="ac-clear-btn" id="fOutRelatedClear" title="Очистить">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-              </button>
-              <div class="ac-drop" id="fOutRelatedDrop"></div>
-            </div>
-            <span class="form-hint">Если это ответ на входящее</span>
-          </div>
-        </div>
-        <div class="form-row" style="grid-template-columns:1fr 1fr 1fr">
-          <div class="form-group">
-            <label class="form-label">Фамилия получателя</label>
-            <div class="ac-wrap">
-              <input class="form-input" id="fOutRecipientInput" placeholder="Фамилия или поиск по всем контактам…" autocomplete="off">
+              <input class="form-input" id="fOutRecipientInput" placeholder="Фамилия или поиск…" autocomplete="off">
               <button type="button" class="ac-clear-btn" id="fOutRecipientClear" title="Очистить">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
               </button>
               <div class="ac-drop" id="fOutRecipientDrop"></div>
             </div>
-            <span class="form-hint">Контактные лица выбранной организации; если не выбрана — все организации</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Исполнитель *</label>
+            <div class="ac-wrap">
+              <input class="form-input" id="fOutExecInput" placeholder="Поиск сотрудника…" autocomplete="off">
+              <button type="button" class="ac-clear-btn" id="fOutExecClear" title="Очистить">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
+              <div class="ac-drop" id="fOutExecDrop"></div>
+            </div>
+            <span class="form-hint" id="hintOutExec"></span>
           </div>
           <div class="form-group">
             <label class="form-label">Кем подписан *</label>
@@ -359,15 +360,14 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
             <span class="form-hint" id="hintOutSigned"></span>
           </div>
           <div class="form-group">
-            <label class="form-label">Исполнитель *</label>
+            <label class="form-label">В ответ</label>
             <div class="ac-wrap">
-              <input class="form-input" id="fOutExecInput" placeholder="Поиск сотрудника…" autocomplete="off">
-              <button type="button" class="ac-clear-btn" id="fOutExecClear" title="Очистить">
+              <input class="form-input" id="fOutRelatedInput" placeholder="№ вх." autocomplete="off">
+              <button type="button" class="ac-clear-btn" id="fOutRelatedClear" title="Очистить">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
               </button>
-              <div class="ac-drop" id="fOutExecDrop"></div>
+              <div class="ac-drop" id="fOutRelatedDrop"></div>
             </div>
-            <span class="form-hint" id="hintOutExec"></span>
           </div>
         </div>
         <div class="form-group" style="margin-bottom:10px">
@@ -428,7 +428,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.07.0</footer>
+<footer class="ver-footer">v0.08.0</footer>
 
 <script>
 'use strict';
