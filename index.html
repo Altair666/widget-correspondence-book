@@ -325,7 +325,13 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
           </div>
           <div class="form-group">
             <label class="form-label">Входящее письмо</label>
-            <select class="form-select" id="fOutRelated"></select>
+            <div class="ac-wrap">
+              <input class="form-input" id="fOutRelatedInput" placeholder="Рег. номер или поиск…" autocomplete="off">
+              <button type="button" class="ac-clear-btn" id="fOutRelatedClear" title="Очистить">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
+              <div class="ac-drop" id="fOutRelatedDrop"></div>
+            </div>
             <span class="form-hint">Если это ответ на входящее</span>
           </div>
         </div>
@@ -343,12 +349,24 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
           </div>
           <div class="form-group">
             <label class="form-label">Кем подписан *</label>
-            <select class="form-select" id="fOutSigned"></select>
+            <div class="ac-wrap">
+              <input class="form-input" id="fOutSignedInput" placeholder="Поиск сотрудника…" autocomplete="off">
+              <button type="button" class="ac-clear-btn" id="fOutSignedClear" title="Очистить">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
+              <div class="ac-drop" id="fOutSignedDrop"></div>
+            </div>
             <span class="form-hint" id="hintOutSigned"></span>
           </div>
           <div class="form-group">
             <label class="form-label">Исполнитель *</label>
-            <select class="form-select" id="fOutExec"></select>
+            <div class="ac-wrap">
+              <input class="form-input" id="fOutExecInput" placeholder="Поиск сотрудника…" autocomplete="off">
+              <button type="button" class="ac-clear-btn" id="fOutExecClear" title="Очистить">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
+              <div class="ac-drop" id="fOutExecDrop"></div>
+            </div>
             <span class="form-hint" id="hintOutExec"></span>
           </div>
         </div>
@@ -356,20 +374,22 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
           <label class="form-label">Краткое содержание</label>
           <textarea class="form-textarea" id="fOutSummary" placeholder="О чём письмо…"></textarea>
         </div>
-        <div class="form-group" style="margin-bottom:10px">
-          <label class="form-label">Вложение (PDF, один файл)</label>
-          <input type="file" class="form-file-hidden" id="fOutFile" accept=".pdf,application/pdf" style="display:none">
-          <button type="button" class="btn-file" id="btnOutFile" title="Выбрать PDF-файл">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-            <span id="btnOutFileLbl">Прикрепить PDF</span>
-          </button>
-          <span class="file-name-line" id="fOutFileName"></span>
-        </div>
-        <div>
-          <button class="btn-add" id="btnAddOut" onclick="submitOutgoing()">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
-            Добавить исходящее
-          </button>
+        <!-- Вложение (15% ширины) на одной строке с «Добавить исходящее» -->
+        <div class="form-row" style="grid-template-columns:15% 1fr;margin-bottom:0">
+          <div class="form-group">
+            <input type="file" id="fOutFile" accept=".pdf,application/pdf" style="display:none">
+            <button type="button" class="btn-file" id="btnOutFile" title="Выбрать PDF-файл">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+              <span id="btnOutFileLbl">Прикрепить PDF</span>
+            </button>
+            <span class="file-name-line" id="fOutFileName"></span>
+          </div>
+          <div class="form-group">
+            <button class="btn-add" id="btnAddOut" onclick="submitOutgoing()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+              Добавить исходящее
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -408,7 +428,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.06.0</footer>
+<footer class="ver-footer">v0.07.0</footer>
 
 <script>
 'use strict';
@@ -535,6 +555,9 @@ var state = {
 var chosenInOrg = 0;   // выбранная в форме «Входящие» организация (rowId или 0)
 var chosenOutOrg = 0;  // выбранная в форме «Исходящие» организация (rowId или 0)
 var chosenInTo = 0;    // выбранный в форме «Кому» сотрудник (rowId или 0)
+var chosenOutSigned = 0;   // «Кем подписан» (rowId сотрудника или 0)
+var chosenOutExec = 0;     // «Исполнитель» (rowId сотрудника или 0)
+var chosenOutRelated = 0;  // «Входящее письмо» (rowId incoming_letters или 0)
 
 // ---------- Общие утилиты (из эталонного виджета) ----------
 
@@ -679,7 +702,6 @@ function loadRefs() {
     }
     state.empsById = byId;
     state.refsLoaded = true;
-    fillAllEmployeeSelects();
   }).catch(function (err) {
     console.error('[correspondence-book] не удалось загрузить справочники:', err);
     state.refsLoaded = true; // не вечно показывать «Загрузка…» в автокомплитах
@@ -1024,28 +1046,91 @@ function bindEmployeeAc(input, drop, clearBtn, getEmp, setEmp) {
   refreshClear();
 }
 
-// ---------- Выпадающие списки сотрудников/писем ----------
-
-function fillEmployeeSelect(sel, valueId) {
-  sel.innerHTML = '';
-  var blank = document.createElement('option');
-  blank.value = '0'; blank.textContent = '—';
-  sel.appendChild(blank);
-  var ids = Object.keys(state.empsById).map(function (id) { return state.empsById[id]; });
-  ids.sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || ''), 'ru'); });
-  ids.forEach(function (e) {
-    var opt = document.createElement('option');
-    opt.value = String(e.id);
-    opt.textContent = e.name || ('#' + e.id);
-    sel.appendChild(opt);
+// Автокомплит «Входящее письмо»: поиск по рег. номеру, организации,
+// содержанию и дате входящих. getRel/setRel — rowId incoming_letters (или 0);
+// в поле отображается только рег. номер, в списке — полный ярлык.
+function bindRelatedAc(input, drop, clearBtn, getRel, setRel) {
+  function relLabel(rec) { return rec.regnum || ('#' + rec.id); }
+  function refreshClear() { clearBtn.classList.toggle('on', !!input.value.trim()); }
+  function renderDrop() {
+    var q = input.value.trim().toLowerCase();
+    drop.innerHTML = '';
+    if (!state.in.loaded) {
+      var loading = document.createElement('div');
+      loading.className = 'ac-item';
+      loading.textContent = 'Загрузка реестра входящих…';
+      drop.appendChild(loading);
+      drop.classList.add('on');
+      return;
+    }
+    var matches = state.in.records.slice().sort(byRegNumDesc).filter(function (r) {
+      if (!q) return true;
+      var hay = [r.regnum, orgNameOf(r.org), r.summary, formatDate(r.date)].join(' ').toLowerCase();
+      return hay.indexOf(q) !== -1;
+    }).slice(0, 40);
+    if (!matches.length) { drop.classList.remove('on'); return; }
+    matches.forEach(function (r) {
+      var item = document.createElement('div');
+      item.className = 'ac-item';
+      var code = document.createElement('span');
+      code.className = 'ac-code';
+      code.textContent = relLabel(r);
+      var name = document.createElement('span');
+      name.className = 'ac-name';
+      name.textContent = orgNameOf(r.org) + (r.summary ? ' · ' + r.summary : '') + ' · ' + formatDate(r.date);
+      item.appendChild(code);
+      item.appendChild(name);
+      item.addEventListener('mousedown', function (ev) {
+        ev.preventDefault();
+        setRel(r.id);
+        drop.classList.remove('on');
+        refreshClear();
+      });
+      drop.appendChild(item);
+    });
+    drop.classList.add('on');
+  }
+  input.addEventListener('input', function () {
+    var cur = getRel() ? findById('in', getRel()) : null;
+    if (cur && input.value.trim().toLowerCase() !== relLabel(cur).toLowerCase()) setRel(0);
+    refreshClear();
+    renderDrop();
   });
-  sel.value = String(valueId || 0);
+  input.addEventListener('focus', renderDrop);
+  input.addEventListener('blur', function () { setTimeout(function () { drop.classList.remove('on'); }, 120); });
+  clearBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+  clearBtn.addEventListener('click', function () {
+    setRel(0);
+    input.value = '';
+    refreshClear();
+    drop.classList.remove('on');
+  });
+  refreshClear();
 }
 
-function fillAllEmployeeSelects() {
-  fillEmployeeSelect(document.getElementById('fOutSigned'), parseInt(document.getElementById('fOutSigned').value, 10) || 0);
-  fillEmployeeSelect(document.getElementById('fOutExec'), parseInt(document.getElementById('fOutExec').value, 10) || 0);
+// Заготовка ac-ячейки (input + кнопка очистки + выпадающий список) для
+// редактируемых строк таблицы
+function buildAcCell(placeholder) {
+  var wrap = document.createElement('span');
+  wrap.className = 'ac-wrap';
+  var input = document.createElement('input');
+  input.className = 'form-input';
+  input.placeholder = placeholder;
+  input.autocomplete = 'off';
+  var clearBtn = document.createElement('button');
+  clearBtn.type = 'button';
+  clearBtn.className = 'ac-clear-btn';
+  clearBtn.innerHTML = xSvg();
+  clearBtn.title = 'Очистить';
+  var drop = document.createElement('div');
+  drop.className = 'ac-drop';
+  wrap.appendChild(input);
+  wrap.appendChild(clearBtn);
+  wrap.appendChild(drop);
+  return { wrap: wrap, input: input, clearBtn: clearBtn, drop: drop };
 }
+
+// ---------- Выпадающие списки сотрудников/писем ----------
 
 // Фамилии контактных лиц: столбец Contacts Organizations — фамилии через запятую
 function parseContacts(s) {
@@ -1126,23 +1211,6 @@ function byRegNumDesc(a, b) {
   return String(b.regnum || '').localeCompare(String(a.regnum || ''), undefined, { numeric: true });
 }
 
-function fillRelatedSelect(sel, valueId) {
-  sel.innerHTML = '';
-  var blank = document.createElement('option');
-  blank.value = '0'; blank.textContent = '—';
-  sel.appendChild(blank);
-  var rows = state.in.records.slice().sort(byRegNumDesc);
-  rows.forEach(function (r) {
-    var opt = document.createElement('option');
-    opt.value = String(r.id);
-    opt.textContent = (r.regnum || '#' + r.id) + ' — ' + orgNameOf(r.org) + ' — ' + formatDate(r.date);
-    sel.appendChild(opt);
-  });
-  var want = String(valueId || 0);
-  sel.value = want;
-  if (sel.value !== want) sel.value = '0'; // запись-письмо уже не существует
-}
-
 // ---------- Сброс форм и предпросмотр номеров ----------
 
 // Организация сознательно НЕ сбрасывается: несколько писем одной организации
@@ -1167,16 +1235,22 @@ function resetOutForm() {
   document.getElementById('fOutDate').value = dateToInputValue(Math.floor(Date.now() / 1000));
   document.getElementById('fOutRecipientInput').value = '';
   document.getElementById('fOutRecipientClear').classList.remove('on');
+  chosenOutSigned = 0;
+  document.getElementById('fOutSignedInput').value = '';
+  document.getElementById('fOutSignedClear').classList.remove('on');
+  clearInvalid(document.getElementById('fOutSignedInput'), document.getElementById('hintOutSigned'));
+  chosenOutExec = 0;
+  document.getElementById('fOutExecInput').value = '';
+  document.getElementById('fOutExecClear').classList.remove('on');
+  clearInvalid(document.getElementById('fOutExecInput'), document.getElementById('hintOutExec'));
+  chosenOutRelated = 0;
+  document.getElementById('fOutRelatedInput').value = '';
+  document.getElementById('fOutRelatedClear').classList.remove('on');
   document.getElementById('fOutSummary').value = '';
-  document.getElementById('fOutSigned').value = '0';
-  document.getElementById('fOutExec').value = '0';
   document.getElementById('fOutFile').value = '';
   setFileButtonState('Out');
   clearInvalid(document.getElementById('fOutDate'), document.getElementById('hintOutDate'));
   clearInvalid(document.getElementById('fOutOrgInput'), document.getElementById('hintOutOrg'));
-  clearInvalid(document.getElementById('fOutSigned'), document.getElementById('hintOutSigned'));
-  clearInvalid(document.getElementById('fOutExec'), document.getElementById('hintOutExec'));
-  fillRelatedSelect(document.getElementById('fOutRelated'), 0);
   updatePreviews();
 }
 
@@ -1188,7 +1262,7 @@ function updatePreviews() {
   var nIn = yIn ? scanMaxNum(state.in.records, 'regnum', yIn) + 1 : 0;
   document.getElementById('fInRegNum').value = nIn ? fmtInNum(yIn, nIn) : '—';
   var yOut = yyOf(document.getElementById('fOutDate').value);
-  var ff = shortCodeForRegNumber({ executor: parseInt(document.getElementById('fOutExec').value, 10) || 0 });
+  var ff = shortCodeForRegNumber({ executor: chosenOutExec });
   var nOut = yOut ? scanMaxNum(state.out.records, 'regnum', yOut) + 1 : 0;
   document.getElementById('fOutRegNum').value = nOut ? fmtOutNum(yOut, nOut, ff) : '—';
 }
@@ -1297,13 +1371,13 @@ function submitIncoming() {
 function submitOutgoing() {
   var fDate = document.getElementById('fOutDate');
   var fOrg = document.getElementById('fOutOrgInput');
-  var fSigned = document.getElementById('fOutSigned');
-  var fExec = document.getElementById('fOutExec');
+  var fSigned = document.getElementById('fOutSignedInput');
+  var fExec = document.getElementById('fOutExecInput');
   var ok = true;
   if (!fDate.value) { markInvalid(fDate, document.getElementById('hintOutDate'), 'Обязательное поле'); ok = false; }
   if (!chosenOutOrg) { markInvalid(fOrg, document.getElementById('hintOutOrg'), 'Выберите организацию из списка'); ok = false; }
-  if (fSigned.value === '0') { markInvalid(fSigned, document.getElementById('hintOutSigned'), 'Выберите сотрудника'); ok = false; }
-  if (fExec.value === '0') { markInvalid(fExec, document.getElementById('hintOutExec'), 'Выберите сотрудника'); ok = false; }
+  if (!chosenOutSigned) { markInvalid(fSigned, document.getElementById('hintOutSigned'), 'Выберите сотрудника'); ok = false; }
+  if (!chosenOutExec) { markInvalid(fExec, document.getElementById('hintOutExec'), 'Выберите сотрудника'); ok = false; }
   if (!ok) return;
   if (!state.out.loaded) { window.alert('Реестр ещё не загружен — подождите пару секунд.'); return; }
 
@@ -1312,9 +1386,9 @@ function submitOutgoing() {
 
   var fileInput = document.getElementById('fOutFile');
   var file = fileInput.files && fileInput.files[0];
-  var signedId = parseInt(fSigned.value, 10) || 0;
-  var execId = parseInt(fExec.value, 10) || 0;
-  var relatedId = parseInt(document.getElementById('fOutRelated').value, 10) || 0;
+  var signedId = chosenOutSigned;
+  var execId = chosenOutExec;
+  var relatedId = chosenOutRelated;
   var recipient = document.getElementById('fOutRecipientInput').value.trim();
 
   var fields = {};
@@ -1436,7 +1510,9 @@ function clearPin(side) {
 function prefillOutReply(inRec) {
   switchTab('out');
   resetOutForm();
-  fillRelatedSelect(document.getElementById('fOutRelated'), inRec.id);
+  chosenOutRelated = inRec.id;
+  document.getElementById('fOutRelatedInput').value = inRec.regnum || ('#' + inRec.id);
+  document.getElementById('fOutRelatedClear').classList.toggle('on', !!document.getElementById('fOutRelatedInput').value.trim());
   document.getElementById('main').scrollTop = 0;
 }
 
@@ -1892,26 +1968,52 @@ function editableRowOut(r) {
   tdSummary.appendChild(inSummary);
   frag.appendChild(tdSummary);
 
+  var localSigned = r.signed || 0;
   var tdSigned = document.createElement('td');
-  var inSigned = document.createElement('select');
-  inSigned.className = 'form-select';
-  fillEmployeeSelect(inSigned, r.signed || 0);
-  tdSigned.appendChild(inSigned);
+  var signedAc = buildAcCell('Сотрудник…');
+  tdSigned.appendChild(signedAc.wrap);
   frag.appendChild(tdSigned);
+  bindEmployeeAc(signedAc.input, signedAc.drop, signedAc.clearBtn,
+    function () { return localSigned; },
+    function (v) {
+      localSigned = v;
+      signedAc.input.value = v ? empNameOf(v) : '';
+      signedAc.clearBtn.classList.toggle('on', !!signedAc.input.value.trim());
+    });
+  signedAc.input.value = localSigned ? empNameOf(localSigned) : '';
+  signedAc.clearBtn.classList.toggle('on', !!signedAc.input.value.trim());
 
+  var localExec = r.exec || 0;
   var tdExec = document.createElement('td');
-  var inExec = document.createElement('select');
-  inExec.className = 'form-select';
-  fillEmployeeSelect(inExec, r.exec || 0);
-  tdExec.appendChild(inExec);
+  var execAc = buildAcCell('Сотрудник…');
+  tdExec.appendChild(execAc.wrap);
   frag.appendChild(tdExec);
+  bindEmployeeAc(execAc.input, execAc.drop, execAc.clearBtn,
+    function () { return localExec; },
+    function (v) {
+      localExec = v;
+      execAc.input.value = v ? empNameOf(v) : '';
+      execAc.clearBtn.classList.toggle('on', !!execAc.input.value.trim());
+    });
+  execAc.input.value = localExec ? empNameOf(localExec) : '';
+  execAc.clearBtn.classList.toggle('on', !!execAc.input.value.trim());
 
+  var localRelated = r.related || 0;
   var tdRelated = document.createElement('td');
-  var inRelated = document.createElement('select');
-  inRelated.className = 'form-select';
-  fillRelatedSelect(inRelated, r.related || 0);
-  tdRelated.appendChild(inRelated);
+  var relatedAc = buildAcCell('Рег. номер…');
+  tdRelated.appendChild(relatedAc.wrap);
   frag.appendChild(tdRelated);
+  bindRelatedAc(relatedAc.input, relatedAc.drop, relatedAc.clearBtn,
+    function () { return localRelated; },
+    function (v) {
+      localRelated = v;
+      var rec = v ? findById('in', v) : null;
+      relatedAc.input.value = rec ? (rec.regnum || ('#' + rec.id)) : '';
+      relatedAc.clearBtn.classList.toggle('on', !!relatedAc.input.value.trim());
+    });
+  var relatedRec = localRelated ? findById('in', localRelated) : null;
+  relatedAc.input.value = relatedRec ? (relatedRec.regnum || ('#' + localRelated)) : '';
+  relatedAc.clearBtn.classList.toggle('on', !!relatedAc.input.value.trim());
 
   var tdActions = document.createElement('td');
   tdActions.className = 'reg-actions';
@@ -1927,17 +2029,17 @@ function editableRowOut(r) {
   saveBtn.addEventListener('click', function () {
     if (!inDate.value) { window.alert('Укажите дату.'); inDate.focus(); return; }
     if (!localOrg) { window.alert('Выберите организацию.'); orgInput.focus(); return; }
-    if (inSigned.value === '0') { window.alert('Выберите, кем подписан.'); inSigned.focus(); return; }
-    if (inExec.value === '0') { window.alert('Выберите исполнителя.'); inExec.focus(); return; }
+    if (!localSigned) { window.alert('Выберите, кем подписан.'); signedAc.input.focus(); return; }
+    if (!localExec) { window.alert('Выберите исполнителя.'); execAc.input.focus(); return; }
     saveBtn.disabled = true;
     var fields = {};
     fields[COLS.OUT.DATE] = inputValueToDate(inDate.value);
     fields[COLS.OUT.ORG] = localOrg;
     fields[COLS.OUT.RECIPIENT] = recInput.value.trim();
     fields[COLS.OUT.SUMMARY] = inSummary.value.trim();
-    fields[COLS.OUT.SIGNED] = parseInt(inSigned.value, 10) || 0;
-    fields[COLS.OUT.EXEC] = parseInt(inExec.value, 10) || 0;
-    fields[COLS.OUT.RELATED] = parseInt(inRelated.value, 10) || 0;
+    fields[COLS.OUT.SIGNED] = localSigned;
+    fields[COLS.OUT.EXEC] = localExec;
+    fields[COLS.OUT.RELATED] = localRelated;
     grist.docApi.applyUserActions([['UpdateRecord', state.actual.OUT, r.id, fields]]).then(function () {
       r.date = fields[COLS.OUT.DATE];
       r.org = localOrg;
@@ -2031,13 +2133,44 @@ document.getElementById('fInOrgInput').addEventListener('input', function () {
 document.getElementById('fOutOrgInput').addEventListener('input', function () {
   clearInvalid(this, document.getElementById('hintOutOrg'));
 });
-document.getElementById('fOutSigned').addEventListener('change', function () {
-  clearInvalid(this, document.getElementById('hintOutSigned'));
-});
-document.getElementById('fOutExec').addEventListener('change', function () {
-  clearInvalid(this, document.getElementById('hintOutExec'));
-  updatePreviews(); // в прогнозе номера исходящего показывается код FF исполнителя
-});
+// Автокомплиты формы исходящих: подписант, исполнитель, входящее письмо
+bindEmployeeAc(
+  document.getElementById('fOutSignedInput'),
+  document.getElementById('fOutSignedDrop'),
+  document.getElementById('fOutSignedClear'),
+  function () { return chosenOutSigned; },
+  function (v) {
+    chosenOutSigned = v;
+    document.getElementById('fOutSignedInput').value = v ? empNameOf(v) : '';
+    document.getElementById('fOutSignedClear').classList.toggle('on', !!document.getElementById('fOutSignedInput').value.trim());
+    clearInvalid(document.getElementById('fOutSignedInput'), document.getElementById('hintOutSigned'));
+  }
+);
+bindEmployeeAc(
+  document.getElementById('fOutExecInput'),
+  document.getElementById('fOutExecDrop'),
+  document.getElementById('fOutExecClear'),
+  function () { return chosenOutExec; },
+  function (v) {
+    chosenOutExec = v;
+    document.getElementById('fOutExecInput').value = v ? empNameOf(v) : '';
+    document.getElementById('fOutExecClear').classList.toggle('on', !!document.getElementById('fOutExecInput').value.trim());
+    clearInvalid(document.getElementById('fOutExecInput'), document.getElementById('hintOutExec'));
+    updatePreviews(); // в прогнозе номера исходящего показывается код FF исполнителя
+  }
+);
+bindRelatedAc(
+  document.getElementById('fOutRelatedInput'),
+  document.getElementById('fOutRelatedDrop'),
+  document.getElementById('fOutRelatedClear'),
+  function () { return chosenOutRelated; },
+  function (v) {
+    chosenOutRelated = v;
+    var rec = v ? findById('in', v) : null;
+    document.getElementById('fOutRelatedInput').value = rec ? (rec.regnum || ('#' + rec.id)) : '';
+    document.getElementById('fOutRelatedClear').classList.toggle('on', !!document.getElementById('fOutRelatedInput').value.trim());
+  }
+);
 
 // ---------- Кнопки вложения в формах (без отправки: FastAPI ещё не готов) ----------
 
