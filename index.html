@@ -190,7 +190,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
     <div class="panel">
       <div class="ph"><span class="ph-title">Регистрация входящего письма</span></div>
       <div class="pb">
-        <div class="form-row" style="grid-template-columns:130px 120px 1.4fr 0.9fr;margin-bottom:0">
+        <div class="form-row" style="grid-template-columns:130px 120px;margin-bottom:0">
           <div class="form-group">
             <label class="form-label">Рег. номер</label>
             <input class="form-input formed-num" id="fInRegNum" readonly value="—">
@@ -200,6 +200,11 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
             <input class="form-input mono" type="date" id="fInDate">
             <span class="form-hint" id="hintInDate"></span>
           </div>
+        </div>
+        <!-- Организация/исх.номер/дата исх./кому/ответ — в ОДНОЙ строке (ширины
+             по ТЗ: организация ×0.5 от прежней, исх.номер ×0.5, дата исх. = «Дата»,
+             кому ×⅓, ответ — на ~5 символов) -->
+        <div class="form-row" style="grid-template-columns:0.7fr 0.5fr 120px 0.33fr 58px">
           <div class="form-group">
             <label class="form-label">Организация (контрагент) *</label>
             <div class="ac-wrap">
@@ -212,21 +217,12 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
             <span class="form-hint" id="hintInOrg"></span>
           </div>
           <div class="form-group">
-            <label class="form-label">Требуется ответ</label>
-            <select class="form-select" id="fInReplyReq">
-              <option value="0">Нет</option>
-              <option value="1">Да</option>
-            </select>
-          </div>
-        </div>
-        <div class="form-row" style="grid-template-columns:1fr 120px 1fr">
-          <div class="form-group">
             <label class="form-label">Исходящий номер (у отправителя)</label>
             <input class="form-input mono" id="fInSenderNum" placeholder="№ документа отправителя">
             <span class="form-hint"></span>
           </div>
           <div class="form-group">
-            <label class="form-label">Дата исходящего (у отправителя)</label>
+            <label class="form-label">Дата исходящего</label>
             <input class="form-input mono" type="date" id="fInSenderDate">
             <span class="form-hint"></span>
           </div>
@@ -234,6 +230,13 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
             <label class="form-label">Кому</label>
             <select class="form-select" id="fInTo"></select>
             <span class="form-hint"></span>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Ответ</label>
+            <select class="form-select" id="fInReplyReq">
+              <option value="0">Нет</option>
+              <option value="1">Да</option>
+            </select>
           </div>
         </div>
         <div class="form-group" style="margin-bottom:10px">
@@ -398,7 +401,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.20.0</footer>
+<footer class="ver-footer">v0.03.0</footer>
 
 <script>
 'use strict';
