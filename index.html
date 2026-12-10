@@ -190,7 +190,9 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
     <div class="panel">
       <div class="ph"><span class="ph-title">Регистрация входящего письма</span></div>
       <div class="pb">
-        <div class="form-row" style="grid-template-columns:130px 120px;margin-bottom:0">
+        <!-- ВСЕ поля входящего — в ОДНОЙ строке (по ТЗ): организация и кому
+             сжаты (0.7fr / 0.5fr / 0.33fr), ответ — узкое поле ~5 символов -->
+        <div class="form-row" style="grid-template-columns:130px 120px 0.7fr 0.5fr 120px 0.33fr 58px">
           <div class="form-group">
             <label class="form-label">Рег. номер</label>
             <input class="form-input formed-num" id="fInRegNum" readonly value="—">
@@ -200,11 +202,6 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
             <input class="form-input mono" type="date" id="fInDate">
             <span class="form-hint" id="hintInDate"></span>
           </div>
-        </div>
-        <!-- Организация/исх.номер/дата исх./кому/ответ — в ОДНОЙ строке (ширины
-             по ТЗ: организация ×0.5 от прежней, исх.номер ×0.5, дата исх. = «Дата»,
-             кому ×⅓, ответ — на ~5 символов) -->
-        <div class="form-row" style="grid-template-columns:0.7fr 0.5fr 120px 0.33fr 58px">
           <div class="form-group">
             <label class="form-label">Организация (контрагент) *</label>
             <div class="ac-wrap">
@@ -222,7 +219,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
             <span class="form-hint"></span>
           </div>
           <div class="form-group">
-            <label class="form-label">Дата исходящего</label>
+            <label class="form-label">Исх. дата</label>
             <input class="form-input mono" type="date" id="fInSenderDate">
             <span class="form-hint"></span>
           </div>
@@ -243,20 +240,22 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
           <label class="form-label">Краткое содержание</label>
           <textarea class="form-textarea" id="fInSummary" placeholder="О чём письмо…"></textarea>
         </div>
-        <div class="form-group" style="margin-bottom:10px">
-          <label class="form-label">Вложение (PDF, один файл)</label>
-          <input type="file" class="form-file-hidden" id="fInFile" accept=".pdf,application/pdf" style="display:none">
-          <button type="button" class="btn-file" id="btnInFile" title="Выбрать PDF-файл">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-            <span id="btnInFileLbl">Прикрепить PDF</span>
-          </button>
-          <span class="file-name-line" id="fInFileName"></span>
-        </div>
-        <div>
-          <button class="btn-add" id="btnAddIn" onclick="submitIncoming()">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
-            Добавить входящее
-          </button>
+        <!-- Вложение (15% ширины) на одной строке с «Добавить входящее» -->
+        <div class="form-row" style="grid-template-columns:15% 1fr;margin-bottom:0">
+          <div class="form-group">
+            <input type="file" id="fInFile" accept=".pdf,application/pdf" style="display:none">
+            <button type="button" class="btn-file" id="btnInFile" title="Выбрать PDF-файл">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+              <span id="btnInFileLbl">Прикрепить PDF</span>
+            </button>
+            <span class="file-name-line" id="fInFileName"></span>
+          </div>
+          <div class="form-group">
+            <button class="btn-add" id="btnAddIn" onclick="submitIncoming()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+              Добавить входящее
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -401,7 +400,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.03.0</footer>
+<footer class="ver-footer">v0.04.0</footer>
 
 <script>
 'use strict';
