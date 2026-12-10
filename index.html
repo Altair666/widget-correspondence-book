@@ -153,6 +153,24 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
 .pin-chip{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:10px;background:var(--acc-bg);color:var(--acc);border:1px solid var(--acc-brd);white-space:nowrap;user-select:none}
 .pin-x{border:none;background:none;color:inherit;cursor:pointer;font-size:13px;line-height:1;padding:0 0 0 2px;font-family:inherit}
 
+/* Кнопка сортировки в заголовке (как в decimal number) */
+.reg-sort-btn{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border:none;border-radius:3px;background:transparent;color:var(--tx3);cursor:pointer;padding:0;flex-shrink:0;transition:all .1s}
+.reg-sort-btn:hover{background:var(--grn-bg);color:var(--grn)}
+.reg-table th.sorted{color:var(--grn)}
+.reg-table th.sorted::after{background:var(--grn)}
+/* Ячейка «Ответ» при наведении на строку не теряет заливку */
+.reg-table tr:hover td.reg-answer{background:var(--grn)}
+.reg-table tr:hover td.reg-answer.wait{background:var(--red)}
+
+/* Настройки (слайд-овер): имя пользователя для колонки «Создан» */
+#overlay{position:fixed;inset:0;background:rgba(0,0,0,.15);display:none;z-index:190}
+#overlay.on{display:block}
+#settingsPanel{position:fixed;top:0;right:0;bottom:0;width:min(380px,100%);background:var(--surf);border-left:1px solid var(--brd);box-shadow:-4px 0 12px rgba(0,0,0,.1);display:none;flex-direction:column;z-index:200}
+#settingsPanel.on{display:flex}
+#settingsPanel .ph{flex-shrink:0}
+#settingsPanel .pb{flex:1;overflow-y:auto}
+#settingsPanel .panel-footer{padding:10px 12px;border-top:1px solid var(--brd);display:flex;justify-content:flex-end;gap:8px;flex-shrink:0}
+
 /* Кнопка «Удалить последний» (как в decimal number) */
 .btn-del-last{display:flex;align-items:center;justify-content:center;gap:6px;background:transparent;color:var(--red);border:1px solid var(--red-brd);border-radius:var(--r);padding:9px 14px;font-family:inherit;font-size:12px;font-weight:500;cursor:pointer;transition:background .15s,opacity .15s;white-space:nowrap;flex-shrink:0}
 .btn-del-last:hover:not(:disabled){background:var(--red-bg)}
@@ -219,6 +237,9 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
     <button class="tab-btn active" id="tabBtnIn" onclick="switchTab('in')">Входящие</button>
     <button class="tab-btn" id="tabBtnOut" onclick="switchTab('out')">Исходящие</button>
   </div>
+  <button class="icon-btn" id="btnSettings" title="Настройки">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+  </button>
 </header>
 
 <main class="main" id="main">
@@ -486,11 +507,31 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
 </main>
 </div>
 
+<div id="overlay"></div>
+<div id="settingsPanel">
+  <div class="ph">
+    <span class="ph-title">Настройки</span>
+    <button class="icon-btn" id="settingsClose">&times;</button>
+  </div>
+  <div class="pb">
+    <div class="form-group" style="margin-bottom:12px">
+      <label class="form-label">Ваше имя (колонка «Создан»)</label>
+      <input class="form-input" id="sMyName" list="myNameList" placeholder="Фамилия или ФИО" autocomplete="off">
+      <datalist id="myNameList"></datalist>
+      <span class="form-hint">Подставляется в «Создан» при добавлении письма; хранится в этом браузере</span>
+    </div>
+  </div>
+  <div class="panel-footer">
+    <button class="btn-secondary" id="settingsCancel">Отмена</button>
+    <button class="btn-primary" id="settingsSave">Сохранить</button>
+  </div>
+</div>
+
 <div class="conn-status">
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.16.0</footer>
+<footer class="ver-footer">v0.17.0</footer>
 
 <script>
 'use strict';
@@ -610,11 +651,12 @@ var state = {
     records: [], loaded: false, error: null,
     yearFilter: null,   // год или null («Все») — бабл в шапке реестра
     editId: null,       // id записи, открытой на inline-редактирование
-    pin: null           // rowId письма — программный фильтр (плашка в строке поиска)
+    pin: null,          // rowId письма — программный фильтр (плашка в строке поиска)
+    sort: null          // {col, dir} — активная сортировка реестра или null
   },
   out: {
     records: [], loaded: false, error: null,
-    yearFilter: null, editId: null, pin: null,
+    yearFilter: null, editId: null, pin: null, sort: null,
     byIncoming: {}      // rowId incoming_letters -> [исходящие-ответы] — индикатор «Ответ»
   },
   refreshing: false
@@ -864,8 +906,14 @@ try {
   }
 } catch (e) { /* профиль недоступен — created_by останется пустым */ }
 
+// Имя пользователя задаётся в настройках (шестерёнка) и хранится в браузере:
+// этот билд grist-plugin-api не отдаёт getUserProfile, поэтому без ручного
+// имени created_by останется пустым. Приоритет: имя из настроек → профиль.
+var myName = '';
+try { myName = localStorage.getItem('corrBook.myName') || ''; } catch (e) { /* нет localStorage */ }
+
 function currentUserLabel() {
-  return currentUser.name || currentUser.email || '';
+  return myName || currentUser.name || currentUser.email || '';
 }
 
 // Секцию желательно привязать к таблице Incoming — тогда onRecords даёт
@@ -1730,9 +1778,97 @@ function buildRelatedCell(r) {
   return wrap;
 }
 
-function registryHead(colgroupHtml, columnsHtml) {
-  return '<colgroup>' + colgroupHtml + '</colgroup>' +
-    '<thead><tr>' + columnsHtml + '</tr></thead><tbody></tbody>';
+// ── Колонки реестра: заголовки, сортировка, ширины (как в decimal number) ──
+// sort — имя колонки для сортировки (кнопка в заголовке); left — текст слева
+var REG_COLS = {
+  in: [
+    {label: downloadSvg(), cls: 'reg-dl-head', title: 'Скачать вложение'},
+    {label: 'Рег. номер', sort: 'regnum'},
+    {label: 'Дата'},
+    {label: 'Организация (контрагент)', sort: 'org'},
+    {label: 'Исх. номер'},
+    {label: 'Дата исх.'},
+    {label: 'Краткое содержание', left: true},
+    {label: 'Кому', sort: 'to'},
+    {label: 'Ответ', sort: 'answer'},
+    {label: ''},
+    {label: 'Создан'}
+  ],
+  out: [
+    {label: downloadSvg(), cls: 'reg-dl-head', title: 'Скачать вложение'},
+    {label: 'Рег. номер', sort: 'regnum'},
+    {label: 'Дата'},
+    {label: 'Организация', sort: 'org'},
+    {label: 'Получатель', sort: 'recipient'},
+    {label: 'Краткое содержание', left: true},
+    {label: 'Кем подписан', sort: 'signed'},
+    {label: 'Исполнитель', sort: 'exec'},
+    {label: 'Вх. письмо'},
+    {label: ''},
+    {label: 'Создан'}
+  ]
+};
+var REG_COLGROUP = {
+  in: '<col style="width:30px"><col style="width:7%"><col style="width:7%"><col style="width:12%"><col style="width:8%"><col style="width:8%"><col style="width:25%"><col style="width:8%"><col style="width:13%"><col style="width:5%"><col style="width:6%">',
+  out: '<col style="width:30px"><col style="width:7%"><col style="width:7%"><col style="width:12%"><col style="width:9%"><col style="width:25%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:5%"><col style="width:6%">'
+};
+
+function sortIconHtml(dir) {
+  if (dir === 'asc') return '<svg width="10" height="12" viewBox="0 0 10 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 11V1M1 5l4-4 4 4"/></svg>';
+  if (dir === 'desc') return '<svg width="10" height="12" viewBox="0 0 10 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 1v10M1 7l4 4 4-4"/></svg>';
+  return '<svg width="10" height="12" viewBox="0 0 10 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 1v10M1 4l4-3 4 3M1 8l4-3 4 3" opacity=".5"/></svg>';
+}
+
+// Заголовок реестра: колонки + кнопки сортировки (цикл: возрастание → убывание → выключена)
+function buildTheadHtml(side) {
+  var cols = REG_COLS[side];
+  var s = state[side].sort;
+  var ths = cols.map(function (c) {
+    var cls = c.cls ? ' class="' + c.cls + (s && s.col === c.sort ? ' sorted' : '') + '"' : (s && s.col === c.sort ? ' class="sorted"' : '');
+    var style = c.left ? ' style="text-align:left"' : '';
+    var titleAttr = c.title ? ' title="' + c.title + '"' : '';
+    var label = c.label;
+    if (c.sort) {
+      var active = s && s.col === c.sort;
+      var dirTitle = !active ? 'Сортировка: по возрастанию'
+        : (s.dir === 'asc' ? 'Сортировка: по возрастанию (переключить на убывание)' : 'Сортировка: по убыванию (выключить)');
+      label = '<span style="display:inline-flex;align-items:center;gap:3px">' + c.label +
+        '<button class="reg-sort-btn" onclick="cycleSort(\'' + side + '\',\'' + c.sort + '\')" title="' + dirTitle + '">' + sortIconHtml(active ? s.dir : '') + '</button></span>';
+    }
+    return '<th' + cls + style + titleAttr + '>' + label + '</th>';
+  }).join('');
+  return '<colgroup>' + REG_COLGROUP[side] + '</colgroup><thead><tr>' + ths + '</tr></thead><tbody></tbody>';
+}
+
+// Переключение сортировки: возрастание → убывание → выключена (обычный порядок)
+function cycleSort(side, col) {
+  var st = state[side];
+  if (!st.sort || st.sort.col !== col) st.sort = {col: col, dir: 'asc'};
+  else if (st.sort.dir === 'asc') st.sort = {col: col, dir: 'desc'};
+  else st.sort = null;
+  renderRegistry(side);
+}
+
+// Сортировка строк реестра: активная сортировка или обычный порядок (номер убыв.)
+function sortRowsFor(side, rows) {
+  rows.sort(byRegNumDesc);
+  var s = state[side].sort;
+  if (!s) return rows;
+  function val(r) {
+    if (s.col === 'regnum') return String(r.regnum || '');
+    if (s.col === 'org') return orgNameOf(r.org);
+    if (s.col === 'to') return empNameOf(r.to);
+    if (s.col === 'recipient') return String(r.recipient || '');
+    if (s.col === 'signed') return empNameOf(r.signed);
+    if (s.col === 'exec') return empNameOf(r.exec);
+    if (s.col === 'answer') { var rank = {wait: 0, done: 1, off: 2}; return rank[replyState(r)]; }
+    return '';
+  }
+  rows.sort(function (a, b) {
+    var c = String(val(a)).localeCompare(String(val(b)), 'ru', {numeric: true});
+    return s.dir === 'desc' ? -c : c;
+  });
+  return rows;
 }
 
 function renderRegistry(side) {
@@ -1751,7 +1887,7 @@ function renderRegistry(side) {
   }
 
   var q = (document.getElementById(cfg.els.filter).value || '').trim().toLowerCase();
-  var rows = st.records.slice().sort(byRegNumDesc);
+  var rows = sortRowsFor(side, st.records.slice());
   if (q) {
     rows = rows.filter(function (r) { return rowHaystack(side, r).indexOf(q) !== -1; });
   }
@@ -1773,23 +1909,7 @@ function renderRegistry(side) {
 
   var table = document.createElement('table');
   table.className = 'reg-table';
-  if (side === 'in') {
-    table.innerHTML = registryHead(
-      '<col style="width:30px"><col style="width:7%"><col style="width:7%"><col style="width:12%"><col style="width:8%"><col style="width:8%"><col style="width:25%"><col style="width:8%"><col style="width:13%"><col style="width:5%"><col style="width:6%">',
-      '<th class="reg-dl-head" title="Скачать вложение">' + downloadSvg() + '</th>' +
-      '<th>Рег. номер</th><th>Дата</th><th>Организация (контрагент)</th>' +
-      '<th>Исх. номер</th><th>Дата исх.</th><th style="text-align:left">Краткое содержание</th>' +
-      '<th>Кому</th><th>Ответ</th><th></th><th>Создан</th>'
-    );
-  } else {
-    table.innerHTML = registryHead(
-      '<col style="width:30px"><col style="width:7%"><col style="width:7%"><col style="width:12%"><col style="width:9%"><col style="width:25%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:5%"><col style="width:6%">',
-      '<th class="reg-dl-head" title="Скачать вложение">' + downloadSvg() + '</th>' +
-      '<th>Рег. номер</th><th>Дата</th><th>Организация</th>' +
-      '<th>Получатель</th><th style="text-align:left">Краткое содержание</th>' +
-      '<th>Кем подписан</th><th>Исполнитель</th><th>Вх. письмо</th><th></th><th>Создан</th>'
-    );
-  }
+  table.innerHTML = buildTheadHtml(side);
   var tbody = table.querySelector('tbody');
 
   rows.forEach(function (r) {
@@ -2427,6 +2547,40 @@ document.getElementById('regOutPinX').addEventListener('click', function () { cl
 // добавленную запись текущей вкладки)
 document.getElementById('btnDelLastIn').addEventListener('click', function () { deleteLast('in'); });
 document.getElementById('btnDelLastOut').addEventListener('click', function () { deleteLast('out'); });
+
+// ---------- Настройки: имя пользователя для колонки «Создан» ----------
+var overlay = document.getElementById('overlay');
+var settingsPanel = document.getElementById('settingsPanel');
+document.getElementById('btnSettings').addEventListener('click', openSettings);
+document.getElementById('settingsClose').addEventListener('click', closeSettings);
+document.getElementById('settingsCancel').addEventListener('click', closeSettings);
+overlay.addEventListener('click', closeSettings);
+document.getElementById('settingsSave').addEventListener('click', function () {
+  myName = document.getElementById('sMyName').value.trim();
+  try { localStorage.setItem('corrBook.myName', myName); } catch (e) { /* нет localStorage */ }
+  closeSettings();
+  renderRegistry('in');
+  renderRegistry('out');
+});
+function openSettings() {
+  document.getElementById('sMyName').value = myName;
+  // подсказка — сотрудники из Team
+  var dl = document.getElementById('myNameList');
+  dl.innerHTML = '';
+  Object.keys(state.empsById).forEach(function (id) {
+    var n = state.empsById[id].name;
+    if (!n) return;
+    var opt = document.createElement('option');
+    opt.value = n;
+    dl.appendChild(opt);
+  });
+  overlay.classList.add('on');
+  settingsPanel.classList.add('on');
+}
+function closeSettings() {
+  overlay.classList.remove('on');
+  settingsPanel.classList.remove('on');
+}
 
 // ---------- Инициализация ----------
 

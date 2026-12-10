@@ -2,7 +2,7 @@
   "name": "@altair666/widget-correspondence-book",
   "description": "Журнал корреспонденции: входящие и исходящие письма",
   "homePage": "https://github.com/Altair666/widget-correspondence-book",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "grist": {
     "name": "Correspondence book",
     "url": "https://altair666.github.io/widget-correspondence-book/index.html",
