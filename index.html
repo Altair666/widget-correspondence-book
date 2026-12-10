@@ -79,7 +79,6 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
 .form-select:focus{border-color:var(--acc)}
 .form-textarea{border:1px solid var(--brd);border-radius:var(--r);background:#f7f7f7;padding:8px 9px;font-family:inherit;font-size:12px;color:var(--tx);outline:none;width:100%;min-height:56px;resize:vertical;transition:border-color .15s,background .15s}
 .form-textarea:focus{border-color:var(--acc);background:var(--surf)}
-.form-file{font-size:11px;color:var(--tx2)}
 
 .ac-wrap{position:relative}
 .ac-clear-btn{position:absolute;top:50%;right:6px;transform:translateY(-50%);display:none;align-items:center;justify-content:center;width:18px;height:18px;border:none;border-radius:50%;background:transparent;color:var(--red);cursor:pointer;padding:0;transition:all .12s}
@@ -96,6 +95,16 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
 .btn-add:hover{opacity:.88}
 .btn-add:active{transform:scale(.98)}
 .btn-add:disabled{opacity:.35;cursor:not-allowed}
+/* Кнопка вложения — в стиле кнопки регистрации; оранжевая, пока файл не
+   выбран, зелёная с подписью «Файл приложен» — после выбора. Сама передача
+   файла (FastAPI → NAS) пока не реализована: модуль будет подключен позже,
+   место для вызова помечено в submitIncoming/submitOutgoing. */
+.btn-file{display:flex;align-items:center;justify-content:center;gap:6px;background:#E07B1F;color:#fff;border:none;border-radius:var(--r);padding:9px 16px;font-family:inherit;font-size:12px;font-weight:500;cursor:pointer;transition:opacity .15s,transform .1s;width:100%}
+.btn-file:hover{opacity:.88}
+.btn-file:active{transform:scale(.98)}
+.btn-file.on{background:#16b378}
+.file-name-line{font-size:10px;color:var(--tx3);min-height:14px;text-align:left}
+.file-clear{color:var(--red);cursor:pointer;text-decoration:underline;margin-left:4px}
 .btn-secondary{background:var(--surf3);color:var(--tx);border:1px solid var(--brd);border-radius:var(--r);padding:7px 14px;font-family:inherit;font-size:12px;cursor:pointer}
 .btn-secondary:hover{background:var(--brd)}
 .btn-primary{background:var(--acc);color:#fff;border:none;border-radius:var(--r);padding:7px 14px;font-family:inherit;font-size:12px;cursor:pointer}
@@ -157,15 +166,6 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
 .tag{display:inline-flex;align-items:center;font-family:var(--mono);font-size:10px;padding:1px 5px;border-radius:4pt}
 .tag-blue{background:var(--acc-bg);color:var(--acc)}
 
-/* Settings slide-over (как в эталоне) */
-#overlay{position:fixed;inset:0;background:rgba(0,0,0,.15);display:none;z-index:190}
-#overlay.on{display:block}
-#settingsPanel{position:fixed;top:0;right:0;bottom:0;width:min(380px,100%);background:var(--surf);border-left:1px solid var(--brd);box-shadow:-4px 0 12px rgba(0,0,0,.1);display:none;flex-direction:column;z-index:200}
-#settingsPanel.on{display:flex}
-#settingsPanel .ph{flex-shrink:0}
-#settingsPanel .pb{flex:1;overflow-y:auto}
-#settingsPanel .panel-footer{padding:10px 12px;border-top:1px solid var(--brd);display:flex;justify-content:flex-end;gap:8px;flex-shrink:0}
-
 ::-webkit-scrollbar{width:4px;height:4px}
 ::-webkit-scrollbar-track{background:transparent}
 ::-webkit-scrollbar-thumb{background:var(--brd2);border-radius:4pt}
@@ -179,9 +179,6 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
     <button class="tab-btn active" id="tabBtnIn" onclick="switchTab('in')">Входящие</button>
     <button class="tab-btn" id="tabBtnOut" onclick="switchTab('out')">Исходящие</button>
   </div>
-  <button class="icon-btn" id="btnSettings" title="Настройки виджета">
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-  </button>
 </header>
 
 <main class="main" id="main">
@@ -197,7 +194,6 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
           <div class="form-group">
             <label class="form-label">Рег. номер</label>
             <input class="form-input formed-num" id="fInRegNum" readonly value="—">
-            <span class="form-hint">Формируется автоматически: ГГ-NNN</span>
           </div>
           <div class="form-group">
             <label class="form-label">Дата *</label>
@@ -221,10 +217,9 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
               <option value="0">Нет</option>
               <option value="1">Да</option>
             </select>
-            <span class="form-hint">Красный индикатор в реестре, пока ответа нет</span>
           </div>
         </div>
-        <div class="form-row" style="grid-template-columns:1fr 1fr 1fr">
+        <div class="form-row" style="grid-template-columns:1fr 120px 1fr">
           <div class="form-group">
             <label class="form-label">Исходящий номер (у отправителя)</label>
             <input class="form-input mono" id="fInSenderNum" placeholder="№ документа отправителя">
@@ -232,7 +227,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
           </div>
           <div class="form-group">
             <label class="form-label">Дата исходящего (у отправителя)</label>
-            <input class="form-input" id="fInSenderDate" placeholder="Дата текстом, напр. «05.01.2026»">
+            <input class="form-input mono" type="date" id="fInSenderDate">
             <span class="form-hint"></span>
           </div>
           <div class="form-group">
@@ -247,7 +242,12 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
         </div>
         <div class="form-group" style="margin-bottom:10px">
           <label class="form-label">Вложение (PDF, один файл)</label>
-          <input type="file" class="form-file" id="fInFile" accept=".pdf,application/pdf">
+          <input type="file" class="form-file-hidden" id="fInFile" accept=".pdf,application/pdf" style="display:none">
+          <button type="button" class="btn-file" id="btnInFile" title="Выбрать PDF-файл">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+            <span id="btnInFileLbl">Прикрепить PDF</span>
+          </button>
+          <span class="file-name-line" id="fInFileName"></span>
         </div>
         <div>
           <button class="btn-add" id="btnAddIn" onclick="submitIncoming()">
@@ -296,7 +296,6 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
           <div class="form-group">
             <label class="form-label">Рег. номер</label>
             <input class="form-input formed-num" id="fOutRegNum" readonly value="—">
-            <span class="form-hint">ГГ-NNN + краткий код исполнителя (FF)</span>
           </div>
           <div class="form-group">
             <label class="form-label">Дата *</label>
@@ -349,7 +348,12 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
         </div>
         <div class="form-group" style="margin-bottom:10px">
           <label class="form-label">Вложение (PDF, один файл)</label>
-          <input type="file" class="form-file" id="fOutFile" accept=".pdf,application/pdf">
+          <input type="file" class="form-file-hidden" id="fOutFile" accept=".pdf,application/pdf" style="display:none">
+          <button type="button" class="btn-file" id="btnOutFile" title="Выбрать PDF-файл">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+            <span id="btnOutFileLbl">Прикрепить PDF</span>
+          </button>
+          <span class="file-name-line" id="fOutFileName"></span>
         </div>
         <div>
           <button class="btn-add" id="btnAddOut" onclick="submitOutgoing()">
@@ -394,41 +398,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.10.0</footer>
-
-<div id="overlay"></div>
-<div id="settingsPanel">
-  <div class="ph">
-    <span class="ph-title">Настройки виджета</span>
-    <button class="icon-btn" id="settingsClose">&times;</button>
-  </div>
-  <div class="pb">
-    <div class="form-group" style="margin-bottom:12px">
-      <label class="form-label">ID таблицы «Входящие»</label>
-      <input class="form-input mono" id="sIncomingTable" placeholder="Incoming">
-      <span class="form-hint">Столбцы: RegNumber, Date, Org, SenderRefNumber, SenderRefDate, Summary, To, ReplyRequired, PdfFile. Источник данных секции желательно привязать к этой таблице.</span>
-    </div>
-    <div class="form-group" style="margin-bottom:12px">
-      <label class="form-label">ID таблицы «Исходящие»</label>
-      <input class="form-input mono" id="sOutgoingTable" placeholder="Outgoing">
-      <span class="form-hint">Столбцы: RegNumber, Date, Org, Recipient, Summary, SignedBy, Executor, RelatedIncoming, PdfFile.</span>
-    </div>
-    <div class="form-group" style="margin-bottom:12px">
-      <label class="form-label">ID справочника организаций</label>
-      <input class="form-input mono" id="sOrganizationsTable" placeholder="Organizations">
-      <span class="form-hint">Столбцы: Name (организация), Contacts (фамилии контактных лиц через запятую).</span>
-    </div>
-    <div class="form-group" style="margin-bottom:12px">
-      <label class="form-label">ID справочника сотрудников</label>
-      <input class="form-input mono" id="sEmployeesTable" placeholder="Employees">
-      <span class="form-hint">Столбцы: Name (ФИО), ShortCode (краткий код FF для номера исходящего).</span>
-    </div>
-  </div>
-  <div class="panel-footer">
-    <button class="btn-secondary" id="settingsCancel">Отмена</button>
-    <button class="btn-primary" id="settingsSave">Сохранить</button>
-  </div>
-</div>
+<footer class="ver-footer">v0.20.0</footer>
 
 <script>
 'use strict';
@@ -438,34 +408,36 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
 // чтобы их легко менять). Все обращения к данным идут через эти константы.
 // ═══════════════════════════════════════════════════════════════════════════
 var TBL = {
-  INCOMING: 'Incoming',
-  OUTGOING: 'Outgoing',
+  INCOMING: 'incoming_letters',
+  OUTGOING: 'outgoing_letters',
+  // Справочники оставлены прежними до появления их таблиц/виджетов —
+  // имена придут от пользователя, поменять здесь (см. также COLS ниже)
   ORGANIZATIONS: 'Organizations',
   EMPLOYEES: 'Employees'
 };
 
 var COLS = {
   IN: {
-    REGNUM: 'RegNumber',          // Text — «Рег. номер», формат YY-NNN (напр. 26-001)
+    REGNUM: 'regnumber',          // ФОРМУЛА в Grist: год из date + счётчик (000). Виджет НЕ пишет
     DATE: 'Date',                 // Date — «Дата» (обязательное)
     ORG: 'Org',                   // Reference → Organizations
     SENDER_NUM: 'SenderRefNumber',// Text — «Исходящий номер (у отправителя)»
-    SENDER_DATE: 'SenderRefDate', // Text — «Дата исходящего (у отправителя)»
+    SENDER_DATE: 'senderrefdate', // Date — «Дата исходящего (у отправителя)», необязательное
     SUMMARY: 'Summary',           // Text — «Краткое содержание»
-    TO: 'To',                     // Reference → Employees — «Кому»
+    TO: 'letter_to',              // Reference → Employees — «Кому»
     REPLY_REQ: 'ReplyRequired',   // Bool — «Требуется ответ»
-    PDF: 'PdfFile'                // Attachments — «Вложение (PDF)»
+    ATT: 'attachments'            // Text — ссылка на файл на NAS (наполнит будущий FastAPI-модуль)
   },
   OUT: {
-    REGNUM: 'RegNumber',          // Text — «Рег. номер», формат YY-NNN+FF (напр. 26-014АИ)
+    REGNUM: 'regnumber',          // ФОРМУЛА в Grist: год из date + счётчик + код FF. Виджет НЕ пишет
     DATE: 'Date',                 // Date — «Дата» (обязательное)
     ORG: 'Org',                   // Reference → Organizations
     RECIPIENT: 'Recipient',       // Text — «Фамилия получателя»
     SUMMARY: 'Summary',           // Text — «Краткое содержание»
     SIGNED: 'SignedBy',           // Reference → Employees — «Кем подписан»
     EXEC: 'Executor',             // Reference → Employees — «Исполнитель»
-    RELATED: 'RelatedIncoming',   // Reference → Incoming — «Входящее письмо»
-    PDF: 'PdfFile'                // Attachments — «Вложение (PDF)»
+    RELATED: 'RelatedIncoming',   // Reference → incoming_letters — «Входящее письмо»
+    ATT: 'attachments'            // Text — ссылка на файл на NAS (наполнит будущий FastAPI-модуль)
   },
   ORG: { NAME: 'Name', CONTACTS: 'Contacts' }, // Contacts — фамилии через запятую
   EMP: { NAME: 'Name', SHORT: 'ShortCode' }    // ShortCode — краткий код имени FF
@@ -476,25 +448,28 @@ var COLS = {
 // документа (listTablesSafe + resolveTableId, как в эталонном виджете).
 // Кандидаты строятся от констант TBL выше: переименование там меняет и их.
 var TABLE_CANDIDATES = {
-  IN: [TBL.INCOMING, TBL.INCOMING.toLowerCase()],
-  OUT: [TBL.OUTGOING, TBL.OUTGOING.toLowerCase()],
-  ORG: [TBL.ORGANIZATIONS, TBL.ORGANIZATIONS.toLowerCase()],
-  EMP: [TBL.EMPLOYEES, TBL.EMPLOYEES.toLowerCase()]
+  IN: [TBL.INCOMING],
+  OUT: [TBL.OUTGOING],
+  ORG: [TBL.ORGANIZATIONS],
+  EMP: [TBL.EMPLOYEES]
 };
 
-var DEFAULT_OPTIONS = {
-  incomingTableId: '',
-  outgoingTableId: '',
-  organizationsTableId: '',
-  employeesTableId: ''
-};
+// Настройки подключения к таблицам убраны (по ТЗ): имена берутся ТОЛЬКО из
+// констант TBL/COLS выше. Смена имён = правка одной строки в начале файла.
+
+// ─── Вложения (задел на будущее) ───
+// Файлы писем будут храниться на NAS, а в столбце attachments остаётся
+// ТЕКСТОВАЯ ссылка. FastAPI-сервис передачи пока не реализован — модуль
+// отправки пропущен по указанию пользователя: выбранный в форме файл
+// никуда не отправляется, место для будущего вызова помечено в
+// submitIncoming/submitOutgoing (см. ALSO-FASTAPI). Когда сервис появится,
+// достаточно дописать отправку в одном месте.
 
 // Конфигурация вкладок: одна и та же машинерия (годы, реестр, фильтры) работает
 // с обеими вкладками через эту карту.
 var SIDES = {
   in: {
     key: 'in',
-    optKey: 'incomingTableId',
     actKey: 'IN',
     els: {
       page: 'pageIn', tabBtn: 'tabBtnIn', yearBar: 'inYearBar',
@@ -505,7 +480,6 @@ var SIDES = {
   },
   out: {
     key: 'out',
-    optKey: 'outgoingTableId',
     actKey: 'OUT',
     els: {
       page: 'pageOut', tabBtn: 'tabBtnOut', yearBar: 'outYearBar',
@@ -520,32 +494,30 @@ var SIDES = {
 // регистронезависимо через colGetterRaw).
 function inRowSpec() {
   var c = COLS.IN;
-  return { regnum: c.REGNUM, date: c.DATE, org: c.ORG, senderNum: c.SENDER_NUM, senderDate: c.SENDER_DATE, summary: c.SUMMARY, to: c.TO, replyReq: c.REPLY_REQ, pdf: c.PDF };
+  return { regnum: c.REGNUM, date: c.DATE, org: c.ORG, senderNum: c.SENDER_NUM, senderDate: c.SENDER_DATE, summary: c.SUMMARY, to: c.TO, replyReq: c.REPLY_REQ, attachments: c.ATT };
 }
 function outRowSpec() {
   var c = COLS.OUT;
-  return { regnum: c.REGNUM, date: c.DATE, org: c.ORG, recipient: c.RECIPIENT, summary: c.SUMMARY, signed: c.SIGNED, exec: c.EXEC, related: c.RELATED, pdf: c.PDF };
+  return { regnum: c.REGNUM, date: c.DATE, org: c.ORG, recipient: c.RECIPIENT, summary: c.SUMMARY, signed: c.SIGNED, exec: c.EXEC, related: c.RELATED, attachments: c.ATT };
 }
 
 var state = {
-  options: Object.assign({}, DEFAULT_OPTIONS),
   activeTab: 'in',
   actual: { IN: null, OUT: null, ORG: null, EMP: null }, // фактические tableId после резолюции
   orgsById: {},   // rowId -> {id, name, contacts}
   empsById: {},   // rowId -> {id, name, short}
   refsLoaded: false,
-  inById: {},     // rowId Incoming -> запись (для ссылок «Входящее письмо» и индикатора)
+  inById: {},     // rowId incoming_letters -> запись (для ссылок «Входящее письмо» и индикатора)
   in: {
     records: [], loaded: false, error: null,
     yearFilter: null,   // год или null («Все») — бабл в шапке реестра
     editId: null,       // id записи, открытой на inline-редактирование
-    floors: {},         // yy -> максимальный занятый NNN (монотонный, см. bumpFloor)
     pin: null           // rowId письма — программный фильтр (плашка в строке поиска)
   },
   out: {
     records: [], loaded: false, error: null,
-    yearFilter: null, editId: null, floors: {}, pin: null,
-    byIncoming: {}      // rowId Incoming -> [исходящие-ответы] — индикатор «Ответ»
+    yearFilter: null, editId: null, pin: null,
+    byIncoming: {}      // rowId incoming_letters -> [исходящие-ответы] — индикатор «Ответ»
   },
   refreshing: false
 };
@@ -653,9 +625,8 @@ function rowsFromTable(table, spec) {
 
 // ---------- Загрузка данных ----------
 
-function resolveOneTable(actKey, optKey) {
-  var opt = String(state.options[optKey] || '').trim();
-  var candidates = opt ? [opt] : TABLE_CANDIDATES[actKey];
+function resolveOneTable(actKey) {
+  var candidates = TABLE_CANDIDATES[actKey];
   return resolveTableId(candidates, state._allTables) || candidates[0];
 }
 
@@ -665,10 +636,10 @@ function resolveAndLoad() {
   listTablesSafe().then(function (allTables) {
     state._allTables = allTables;
     state.actual = {
-      IN: resolveOneTable('IN', 'incomingTableId'),
-      OUT: resolveOneTable('OUT', 'outgoingTableId'),
-      ORG: resolveOneTable('ORG', 'organizationsTableId'),
-      EMP: resolveOneTable('EMP', 'employeesTableId')
+      IN: resolveOneTable('IN'),
+      OUT: resolveOneTable('OUT'),
+      ORG: resolveOneTable('ORG'),
+      EMP: resolveOneTable('EMP')
     };
     return Promise.all([loadRefs(), loadRegistry('in'), loadRegistry('out')]);
   }).catch(function (err) {
@@ -712,7 +683,6 @@ function loadRegistry(side) {
     st.records = rowsFromTable(table, spec);
     st.loaded = true;
     st.error = null;
-    rebuildFloors(side);
     if (side === 'out') rebuildOutIndex(); else rebuildInById();
     updateConnLabel();
     renderYearBar(side);
@@ -731,7 +701,7 @@ function loadRegistry(side) {
   });
 }
 
-// ---------- Индексы и счётчики ----------
+// ---------- Индексы ----------
 
 function rebuildInById() {
   var map = {};
@@ -750,43 +720,12 @@ function rebuildOutIndex() {
   state.out.byIncoming = map;
 }
 
-// «Пол» нумерации: максимальный занятый NNN за каждый год. Монотонный (только
-// вверх) — grist/onRecords может ненадолго отстать от собственной только что
-// завершённой записи (круговой рейс до сервера), и без «пола» номер мог бы
-// тихо переиспользоваться (тот же приём, что changeNumberFloor в эталоне).
-function rebuildFloors(side) {
-  var st = state[side];
-  var floors = {};
-  st.records.forEach(function (r) {
-    var m = /^(\d{2})-(\d+)/.exec(String(r.regnum || ''));
-    if (!m) return;
-    var yy = m[1], n = parseInt(m[2], 10);
-    if (!(yy in floors) || n > floors[yy]) floors[yy] = n;
-  });
-  Object.keys(st.floors).forEach(function (yy) {
-    if (!(yy in floors) || st.floors[yy] > floors[yy]) floors[yy] = st.floors[yy];
-  });
-  st.floors = floors;
-}
-
-function bumpFloor(side, yy, n) {
-  if (!yy || isNaN(n)) return;
-  var floors = state[side].floors;
-  if (!(yy in floors) || n > floors[yy]) floors[yy] = n;
-}
-
-function floorOf(side, yy) {
-  var floors = state[side].floors;
-  return (yy in floors) ? floors[yy] : 0;
-}
-
 function fmtInNum(yy, n) { return yy + '-' + padN(n, 3); }
 function fmtOutNum(yy, n, ff) { return yy + '-' + padN(n, 3) + (ff || ''); }
 
-// Максимальный NNN по свежим данным ПРЯМО ПЕРЕД записью — так два человека,
-// почти одновременно нажавшие «Добавить», не получат один номер (каждый
-// пересчитывает максимум по факту непосредственно перед своей записью; тот же
-// подход, что в registerGeneratedDocs эталона).
+// Максимальный NNN за год среди переданных строк. Номер теперь назначает
+// формульный столбец regnumber в Grist; виджет использует эту функцию только
+// для приблизительного прогноза номера в форме.
 function scanMaxNum(rows, prop, yy) {
   var re = new RegExp('^' + yy + '-(\\d+)');
   var max = 0;
@@ -799,8 +738,8 @@ function scanMaxNum(rows, prop, yy) {
 
 // FF — краткий код имени из таблицы Employees. ПО ТЗ берётся у ИСПОЛНИТЕЛЯ
 // письма (Executor); если источник нужно сменить (например, на «Кем подписан»),
-// правится ТОЛЬКО эта функция — формат номера 26-014АИ собирается в submitOutgoing
-// через неё же.
+// правится ТОЛЬКО эта функция. Используется в прогнозе номера исходящего
+// (fOutRegNum) — сам номер в Grist собирает формула regnumber.
 function shortCodeForRegNumber(outRec) {
   var emp = state.empsById[outRec.executor];
   return emp ? String(emp.short || '').trim() : '';
@@ -809,11 +748,6 @@ function shortCodeForRegNumber(outRec) {
 // ---------- Grist wiring (как в эталоне) ----------
 
 grist.ready({ requiredAccess: 'full' });
-
-grist.onOptions(function (options) {
-  state.options = Object.assign({}, DEFAULT_OPTIONS, options || {});
-  resolveAndLoad();
-});
 
 // Секцию желательно привязать к таблице Incoming — тогда onRecords даёт
 // мгновенные обновления. Если секция без таблицы-источника, виджет всё равно
@@ -930,7 +864,6 @@ function checkSvg() { return '<svg width="11" height="11" viewBox="0 0 24 24" fi
 function xSvg() { return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>'; }
 function downloadSvg() { return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 21h16"/></svg>'; }
 function pdfSvg() { return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 11h3M9 14h6M9 17h6"/></svg>'; }
-function clipSvg() { return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>'; }
 function trashSvg() { return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6M14 11v6"/></svg>'; }
 
 // ---------- Валидация ----------
@@ -1149,6 +1082,7 @@ function resetInForm() {
   document.getElementById('fInTo').value = '0';
   document.getElementById('fInReplyReq').value = '0';
   document.getElementById('fInFile').value = '';
+  setFileButtonState('In');
   clearInvalid(document.getElementById('fInDate'), document.getElementById('hintInDate'));
   clearInvalid(document.getElementById('fInOrgInput'), document.getElementById('hintInOrg'));
   updatePreviews();
@@ -1162,6 +1096,7 @@ function resetOutForm() {
   document.getElementById('fOutSigned').value = '0';
   document.getElementById('fOutExec').value = '0';
   document.getElementById('fOutFile').value = '';
+  setFileButtonState('Out');
   clearInvalid(document.getElementById('fOutDate'), document.getElementById('hintOutDate'));
   clearInvalid(document.getElementById('fOutOrgInput'), document.getElementById('hintOutOrg'));
   clearInvalid(document.getElementById('fOutSigned'), document.getElementById('hintOutSigned'));
@@ -1170,83 +1105,44 @@ function resetOutForm() {
   updatePreviews();
 }
 
-// Предпросмотр следующего номера в форме (зелёное readonly-поле, как инв. номер
-// в эталоне). Фактический номер при записи пересчитывается по свежим данным.
+// Прогноз номера в форме (зелёное readonly-поле, как инв. номер в эталоне).
+// Только ориентир: фактический номер назначает формульный столбец regnumber
+// в Grist (год из date + счётчик; у исходящих — ещё и код FF исполнителя).
 function updatePreviews() {
   var yIn = yyOf(document.getElementById('fInDate').value);
-  document.getElementById('fInRegNum').value = yIn ? fmtInNum(yIn, floorOf('in', yIn) + 1) : '—';
+  var nIn = yIn ? scanMaxNum(state.in.records, 'regnum', yIn) + 1 : 0;
+  document.getElementById('fInRegNum').value = nIn ? fmtInNum(yIn, nIn) : '—';
   var yOut = yyOf(document.getElementById('fOutDate').value);
-  document.getElementById('fOutRegNum').value = yOut ? fmtOutNum(yOut, floorOf('out', yOut) + 1, '') : '—';
+  var ff = shortCodeForRegNumber({ executor: parseInt(document.getElementById('fOutExec').value, 10) || 0 });
+  var nOut = yOut ? scanMaxNum(state.out.records, 'regnum', yOut) + 1 : 0;
+  document.getElementById('fOutRegNum').value = nOut ? fmtOutNum(yOut, nOut, ff) : '—';
 }
 
-// ---------- Вложения (Grist Attachments, как в эталоне) ----------
+// ---------- Вложения ----------
+// FastAPI-сервис передачи файлов на NAS пока не реализован — модуль отправки
+// пропущен (см. ALSO-FASTAPI в начале файла). В столбце attachments живёт
+// текстовая ссылка; значок в реестре активен, только когда по ней открывается
+// URL. Выбранный в форме файл пока никуда не отправляется.
 
-function uploadAttachment(side, rowId, file) {
-  var actKey = SIDES[side].actKey;
-  var pdfCol = (side === 'in') ? COLS.IN.PDF : COLS.OUT.PDF;
-  return grist.docApi.getAccessToken({ readOnly: false }).then(function (info) {
-    var uploadUrl = info.baseUrl + '/attachments?auth=' + info.token;
-    var formData = new FormData();
-    formData.append('upload', file, file.name);
-    return fetch(uploadUrl, {
-      method: 'POST',
-      body: formData,
-      headers: { 'X-Requested-With': 'XMLHttpRequest' }
-    }).then(function (resp) {
-      if (!resp.ok) throw new Error('Grist вернул ошибку загрузки вложения: ' + resp.status);
-      return resp.json();
-    }).then(function (result) {
-      var attachmentId = result[0];
-      var fields = {};
-      fields[pdfCol] = ['L', attachmentId];
-      return grist.docApi.applyUserActions([['UpdateRecord', state.actual[actKey], rowId, fields]]).then(function () {
-        var rec = findById(side, rowId);
-        if (rec) rec.pdf = [attachmentId];
-      });
-    });
-  }).catch(function (err) {
-    var detail = (err && err.message ? err.message : String(err));
-    showError({ message: 'Не удалось сохранить вложение в Grist: ' + detail });
-  });
-}
-
-function fileNameFromDisposition(header) {
-  if (!header) return null;
-  var m = /filename\*=UTF-8''([^;]+)/i.exec(header);
-  if (m) { try { return decodeURIComponent(m[1]); } catch (e) { /* упадём на обычный filename */ } }
-  m = /filename="?([^";]+)"?/i.exec(header);
-  return m ? m[1] : null;
-}
-
-function downloadPdf(side, r) {
-  var ids = r.pdf || [];
-  if (!ids.length) return;
-  grist.docApi.getAccessToken({ readOnly: true }).then(function (info) {
-    var url = info.baseUrl + '/attachments/' + ids[0] + '/download?auth=' + info.token;
-    return fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-  }).then(function (resp) {
-    if (!resp.ok) throw new Error('Grist вернул ошибку скачивания вложения: ' + resp.status);
-    var name = fileNameFromDisposition(resp.headers.get('Content-Disposition')) || ((r.regnum || 'письмо') + '.pdf');
-    return resp.blob().then(function (blob) { return { blob: blob, name: name }; });
-  }).then(function (pack) {
-    var url = URL.createObjectURL(pack.blob);
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = pack.name;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-  }).catch(showError);
+// Ссылка по значению attachments: полный URL открывается как есть; пути без
+// хоста откроются, когда появится будущий FASTAPI_DOWNLOAD_BASE.
+function attachmentUrl(r) {
+  var v = String(r.attachments || '').trim();
+  if (!v) return null;
+  if (/^https?:\/\//i.test(v)) return v;
+  return null;
 }
 
 function buildDownloadBtn(side, r) {
-  var ids = r.pdf || [];
-  var btn = iconButton('dl-btn', pdfSvg(), ids.length ? 'Скачать вложение' : 'Вложение не прикреплено');
-  if (!ids.length) {
+  var stored = String(r.attachments || '').trim();
+  var url = attachmentUrl(r);
+  var btn = iconButton('dl-btn', pdfSvg(), stored
+    ? (url ? 'Открыть вложение' : 'Файл на NAS: ' + stored)
+    : 'Вложение не прикреплено');
+  if (!url) {
     btn.disabled = true;
   } else {
-    btn.addEventListener('click', function () { downloadPdf(side, r); });
+    btn.addEventListener('click', function () { window.open(url, '_blank'); });
   }
   return btn;
 }
@@ -1256,24 +1152,6 @@ function buildDownloadCellContent(side, r) {
   wrap.className = 'reg-dl-wrap';
   wrap.appendChild(buildDownloadBtn(side, r));
   return wrap;
-}
-
-// Замена/добавление вложения у существующей записи — в режиме редактирования строки
-function buildClipBtn(side, r) {
-  var btn = iconButton('dl-btn clip', clipSvg(), 'Прикрепить или заменить PDF');
-  btn.addEventListener('click', function () {
-    var inp = document.createElement('input');
-    inp.type = 'file';
-    inp.accept = '.pdf,application/pdf';
-    inp.addEventListener('change', function () {
-      var f = inp.files && inp.files[0];
-      if (!f) return;
-      btn.disabled = true;
-      uploadAttachment(side, r.id, f).then(function () { renderRegistry(side); });
-    });
-    inp.click();
-  });
-  return btn;
 }
 
 // ---------- Добавление записей ----------
@@ -1300,48 +1178,44 @@ function submitIncoming() {
   var btn = document.getElementById('btnAddIn');
   btn.disabled = true;
 
-  var dateVal = fDate.value;
-  var yy = yyOf(dateVal);
   var fileInput = document.getElementById('fInFile');
   var file = fileInput.files && fileInput.files[0];
   var toId = parseInt(document.getElementById('fInTo').value, 10) || 0;
 
-  grist.docApi.fetchTable(state.actual.IN).then(function (table) {
-    // Максимальный NNN за год — по свежим данным ПРЯМО ПЕРЕД записью
-    // (защита от дублей при одновременной работе, см. эталон)
-    var rows = rowsFromTable(table, { regnum: COLS.IN.REGNUM });
-    var n = scanMaxNum(rows, 'regnum', yy) + 1;
-    var fields = {};
-    fields[COLS.IN.REGNUM] = fmtInNum(yy, n);
-    fields[COLS.IN.DATE] = inputValueToDate(dateVal);
-    fields[COLS.IN.ORG] = chosenInOrg;
-    fields[COLS.IN.SENDER_NUM] = document.getElementById('fInSenderNum').value.trim();
-    fields[COLS.IN.SENDER_DATE] = document.getElementById('fInSenderDate').value.trim();
-    fields[COLS.IN.SUMMARY] = document.getElementById('fInSummary').value.trim();
-    fields[COLS.IN.TO] = toId;
-    fields[COLS.IN.REPLY_REQ] = document.getElementById('fInReplyReq').value === '1';
-    return grist.docApi.applyUserActions([['AddRecord', state.actual.IN, null, fields]]).then(function (res) {
-      var rowId = res && res.retValues && res.retValues[0];
-      var rec = {
-        id: rowId,
-        regnum: fields[COLS.IN.REGNUM],
-        date: fields[COLS.IN.DATE],
-        org: chosenInOrg,
-        senderNum: fields[COLS.IN.SENDER_NUM],
-        senderDate: fields[COLS.IN.SENDER_DATE],
-        summary: fields[COLS.IN.SUMMARY],
-        to: toId,
-        replyReq: fields[COLS.IN.REPLY_REQ],
-        pdf: []
-      };
-      state.in.records.push(rec);
-      rebuildInById();
-      bumpFloor('in', yy, n);
-      resetInForm();
-      renderYearBar('in');
-      renderRegistry('in');
-      if (file) return uploadAttachment('in', rowId, file).then(function () { renderRegistry('in'); });
-    });
+  var fields = {};
+  fields[COLS.IN.DATE] = inputValueToDate(fDate.value);
+  fields[COLS.IN.ORG] = chosenInOrg;
+  fields[COLS.IN.SENDER_NUM] = document.getElementById('fInSenderNum').value.trim();
+  fields[COLS.IN.SENDER_DATE] = inputValueToDate(document.getElementById('fInSenderDate').value);
+  fields[COLS.IN.SUMMARY] = document.getElementById('fInSummary').value.trim();
+  fields[COLS.IN.TO] = toId;
+  fields[COLS.IN.REPLY_REQ] = document.getElementById('fInReplyReq').value === '1';
+  // regnumber НЕ пишем: это формульный столбец Grist (год из date + счётчик),
+  // номер появится у записи сразу после AddRecord и приедет с ближайшим refresh'ем.
+  grist.docApi.applyUserActions([['AddRecord', state.actual.IN, null, fields]]).then(function (res) {
+    var rowId = res && res.retValues && res.retValues[0];
+    var rec = {
+      id: rowId,
+      regnum: '',
+      date: fields[COLS.IN.DATE],
+      org: chosenInOrg,
+      senderNum: fields[COLS.IN.SENDER_NUM],
+      senderDate: fields[COLS.IN.SENDER_DATE],
+      summary: fields[COLS.IN.SUMMARY],
+      to: toId,
+      replyReq: fields[COLS.IN.REPLY_REQ],
+      attachments: ''
+    };
+    state.in.records.push(rec);
+    rebuildInById();
+    resetInForm();
+    renderYearBar('in');
+    renderRegistry('in');
+    if (file) {
+      // ALSO-FASTAPI: сюда встанет отправка file в FastAPI (NAS) и запись
+      // возвращённой ссылки в столбец attachments. Пока сервис не реализован,
+      // выбранный файл не отправляется и остаётся только локально.
+    }
   }).catch(showError).then(function () { btn.disabled = false; });
 }
 
@@ -1361,8 +1235,6 @@ function submitOutgoing() {
   var btn = document.getElementById('btnAddOut');
   btn.disabled = true;
 
-  var dateVal = fDate.value;
-  var yy = yyOf(dateVal);
   var fileInput = document.getElementById('fOutFile');
   var file = fileInput.files && fileInput.files[0];
   var signedId = parseInt(fSigned.value, 10) || 0;
@@ -1370,43 +1242,39 @@ function submitOutgoing() {
   var relatedId = parseInt(document.getElementById('fOutRelated').value, 10) || 0;
   var recipient = document.getElementById('fOutRecipientInput').value.trim();
 
-  grist.docApi.fetchTable(state.actual.OUT).then(function (table) {
-    // Счётчик NNN — сквозной в рамках года (независимо от суффикса FF);
-    // максимум берём по свежим данным ПРЯМО ПЕРЕД записью
-    var rows = rowsFromTable(table, { regnum: COLS.OUT.REGNUM });
-    var n = scanMaxNum(rows, 'regnum', yy) + 1;
-    var ff = shortCodeForRegNumber({ executor: execId });
-    var fields = {};
-    fields[COLS.OUT.REGNUM] = fmtOutNum(yy, n, ff);
-    fields[COLS.OUT.DATE] = inputValueToDate(dateVal);
-    fields[COLS.OUT.ORG] = chosenOutOrg;
-    fields[COLS.OUT.RECIPIENT] = recipient;
-    fields[COLS.OUT.SUMMARY] = document.getElementById('fOutSummary').value.trim();
-    fields[COLS.OUT.SIGNED] = signedId;
-    fields[COLS.OUT.EXEC] = execId;
-    fields[COLS.OUT.RELATED] = relatedId;
-    return grist.docApi.applyUserActions([['AddRecord', state.actual.OUT, null, fields]]).then(function (res) {
-      var rowId = res && res.retValues && res.retValues[0];
-      var rec = {
-        id: rowId,
-        regnum: fields[COLS.OUT.REGNUM],
-        date: fields[COLS.OUT.DATE],
-        org: chosenOutOrg,
-        recipient: recipient,
-        summary: fields[COLS.OUT.SUMMARY],
-        signed: signedId,
-        exec: execId,
-        related: relatedId,
-        pdf: []
-      };
-      state.out.records.push(rec);
-      rebuildOutIndex();
-      bumpFloor('out', yy, n);
-      resetOutForm();
-      renderYearBar('out');
-      renderRegistry('out');
-      if (file) return uploadAttachment('out', rowId, file).then(function () { renderRegistry('out'); });
-    });
+  var fields = {};
+  fields[COLS.OUT.DATE] = inputValueToDate(fDate.value);
+  fields[COLS.OUT.ORG] = chosenOutOrg;
+  fields[COLS.OUT.RECIPIENT] = recipient;
+  fields[COLS.OUT.SUMMARY] = document.getElementById('fOutSummary').value.trim();
+  fields[COLS.OUT.SIGNED] = signedId;
+  fields[COLS.OUT.EXEC] = execId;
+  fields[COLS.OUT.RELATED] = relatedId;
+  // regnumber НЕ пишем: формульный столбец Grist (год из date + счётчик + код
+  // FF исполнителя) — номер появится у записи сразу после AddRecord.
+  grist.docApi.applyUserActions([['AddRecord', state.actual.OUT, null, fields]]).then(function (res) {
+    var rowId = res && res.retValues && res.retValues[0];
+    var rec = {
+      id: rowId,
+      regnum: '',
+      date: fields[COLS.OUT.DATE],
+      org: chosenOutOrg,
+      recipient: recipient,
+      summary: fields[COLS.OUT.SUMMARY],
+      signed: signedId,
+      exec: execId,
+      related: relatedId,
+      attachments: ''
+    };
+    state.out.records.push(rec);
+    rebuildOutIndex();
+    resetOutForm();
+    renderYearBar('out');
+    renderRegistry('out');
+    if (file) {
+      // ALSO-FASTAPI: отправка file в FastAPI (NAS) и запись ссылки в
+      // attachments — см. комментарий в submitIncoming.
+    }
   }).catch(showError).then(function () { btn.disabled = false; });
 }
 
@@ -1506,7 +1374,6 @@ function deleteRecord(side, r) {
     var st = state[side];
     st.records = st.records.filter(function (x) { return x.id !== r.id; });
     if (st.editId === r.id) st.editId = null;
-    rebuildFloors(side);
     if (side === 'out') rebuildOutIndex(); else rebuildInById();
     updateConnLabel();
     renderYearBar(side);
@@ -1519,12 +1386,12 @@ function deleteRecord(side, r) {
 
 function rowHaystack(side, r) {
   if (side === 'in') {
-    return [r.regnum, orgNameOf(r.org), r.senderNum, r.senderDate, r.summary, empNameOf(r.to),
-      repliesFor(r.id).map(function (x) { return x.regnum; }).join(' ')]
+    return [r.regnum, orgNameOf(r.org), r.senderNum, formatDate(r.senderDate), r.summary, empNameOf(r.to),
+      repliesFor(r.id).map(function (x) { return x.regnum; }).join(' '), r.attachments]
       .map(function (v) { return String(v || '').toLowerCase(); }).join(' ');
   }
   return [r.regnum, orgNameOf(r.org), r.recipient, r.summary, empNameOf(r.signed), empNameOf(r.exec),
-    r.related ? regnumOfId('in', r.related) : '']
+    r.related ? regnumOfId('in', r.related) : '', r.attachments]
     .map(function (v) { return String(v || '').toLowerCase(); }).join(' ');
 }
 
@@ -1695,7 +1562,6 @@ function editableRowIn(r) {
   var dlWrap = document.createElement('div');
   dlWrap.className = 'reg-dl-wrap';
   dlWrap.appendChild(buildDownloadBtn('in', r));
-  dlWrap.appendChild(buildClipBtn('in', r));
   tdDl.appendChild(dlWrap);
   frag.appendChild(tdDl);
 
@@ -1752,8 +1618,9 @@ function editableRowIn(r) {
 
   var tdSenderDate = document.createElement('td');
   var inSenderDate = document.createElement('input');
-  inSenderDate.className = 'form-input';
-  inSenderDate.value = r.senderDate || '';
+  inSenderDate.type = 'date';
+  inSenderDate.className = 'form-input mono';
+  inSenderDate.value = dateToInputValue(r.senderDate);
   tdSenderDate.appendChild(inSenderDate);
   frag.appendChild(tdSenderDate);
 
@@ -1811,7 +1678,7 @@ function editableRowIn(r) {
     fields[COLS.IN.DATE] = inputValueToDate(inDate.value);
     fields[COLS.IN.ORG] = localOrg;
     fields[COLS.IN.SENDER_NUM] = inSenderNum.value.trim();
-    fields[COLS.IN.SENDER_DATE] = inSenderDate.value.trim();
+    fields[COLS.IN.SENDER_DATE] = inputValueToDate(inSenderDate.value);
     fields[COLS.IN.SUMMARY] = inSummary.value.trim();
     fields[COLS.IN.TO] = parseInt(inTo.value, 10) || 0;
     fields[COLS.IN.REPLY_REQ] = replySel.value === '1';
@@ -1850,7 +1717,6 @@ function editableRowOut(r) {
   var dlWrap = document.createElement('div');
   dlWrap.className = 'reg-dl-wrap';
   dlWrap.appendChild(buildDownloadBtn('out', r));
-  dlWrap.appendChild(buildClipBtn('out', r));
   tdDl.appendChild(dlWrap);
   frag.appendChild(tdDl);
 
@@ -1998,44 +1864,6 @@ function editableRowOut(r) {
   return frag;
 }
 
-// ---------- Настройки (slide-over, как в эталоне) ----------
-
-var overlay = document.getElementById('overlay');
-var settingsPanel = document.getElementById('settingsPanel');
-
-document.getElementById('btnSettings').addEventListener('click', openSettings);
-document.getElementById('settingsClose').addEventListener('click', closeSettings);
-document.getElementById('settingsCancel').addEventListener('click', closeSettings);
-overlay.addEventListener('click', closeSettings);
-
-function openSettings() {
-  document.getElementById('sIncomingTable').value = state.options.incomingTableId || '';
-  document.getElementById('sOutgoingTable').value = state.options.outgoingTableId || '';
-  document.getElementById('sOrganizationsTable').value = state.options.organizationsTableId || '';
-  document.getElementById('sEmployeesTable').value = state.options.employeesTableId || '';
-  overlay.classList.add('on');
-  settingsPanel.classList.add('on');
-}
-function closeSettings() {
-  overlay.classList.remove('on');
-  settingsPanel.classList.remove('on');
-}
-document.getElementById('settingsSave').addEventListener('click', function () {
-  var newOptions = {
-    incomingTableId: document.getElementById('sIncomingTable').value.trim(),
-    outgoingTableId: document.getElementById('sOutgoingTable').value.trim(),
-    organizationsTableId: document.getElementById('sOrganizationsTable').value.trim(),
-    employeesTableId: document.getElementById('sEmployeesTable').value.trim()
-  };
-  grist.setOption('incomingTableId', newOptions.incomingTableId);
-  grist.setOption('outgoingTableId', newOptions.outgoingTableId);
-  grist.setOption('organizationsTableId', newOptions.organizationsTableId);
-  grist.setOption('employeesTableId', newOptions.employeesTableId);
-  state.options = newOptions;
-  closeSettings();
-  resolveAndLoad();
-});
-
 // ---------- Формы: автокомплиты, зависимые списки, валидация ----------
 
 bindOrgAc(
@@ -2097,7 +1925,46 @@ document.getElementById('fOutSigned').addEventListener('change', function () {
 });
 document.getElementById('fOutExec').addEventListener('change', function () {
   clearInvalid(this, document.getElementById('hintOutExec'));
+  updatePreviews(); // в прогнозе номера исходящего показывается код FF исполнителя
 });
+
+// ---------- Кнопки вложения в формах (без отправки: FastAPI ещё не готов) ----------
+
+// Состояние кнопки: оранжевая «Прикрепить PDF», пока файл не выбран; зелёная
+// «Файл приложен» + имя файла со ссылкой «убрать» — после выбора.
+function setFileButtonState(prefix) {
+  var input = document.getElementById('f' + prefix + 'File');
+  var btn = document.getElementById('btn' + prefix + 'File');
+  var lbl = document.getElementById('btn' + prefix + 'FileLbl');
+  var nameLine = document.getElementById('f' + prefix + 'FileName');
+  var f = input.files && input.files[0];
+  btn.classList.toggle('on', !!f);
+  lbl.textContent = f ? 'Файл приложен' : 'Прикрепить PDF';
+  btn.title = f ? f.name : 'Выбрать PDF-файл';
+  if (f) {
+    nameLine.innerHTML = '';
+    nameLine.appendChild(document.createTextNode(f.name + ' · '));
+    var clr = document.createElement('span');
+    clr.className = 'file-clear';
+    clr.textContent = 'убрать';
+    clr.addEventListener('click', function () {
+      input.value = '';
+      setFileButtonState(prefix);
+    });
+    nameLine.appendChild(clr);
+  } else {
+    nameLine.textContent = '';
+  }
+}
+
+(function bindFileButtons() {
+  ['In', 'Out'].forEach(function (prefix) {
+    var input = document.getElementById('f' + prefix + 'File');
+    var btn = document.getElementById('btn' + prefix + 'File');
+    btn.addEventListener('click', function () { input.click(); });
+    input.addEventListener('change', function () { setFileButtonState(prefix); });
+  });
+})();
 
 document.getElementById('regInPinX').addEventListener('click', function () { clearPin('in'); });
 document.getElementById('regOutPinX').addEventListener('click', function () { clearPin('out'); });
