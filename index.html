@@ -133,11 +133,10 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
 .reg-name{text-align:left;white-space:normal;word-break:break-word;overflow-wrap:anywhere}
 .reg-reply{white-space:nowrap}
 .reg-reply-wrap{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap}
-.reply-sq{display:inline-block;width:12px;height:12px;border-radius:2px;flex-shrink:0}
-.reply-sq.red{background:var(--red)}
-.reply-sq.grn{background:var(--grn)}
-.reply-sq.gray{background:var(--surf3);border:1px solid var(--brd2)}
 .reply-link{font-family:var(--mono);font-size:11px;color:var(--acc);cursor:pointer;text-decoration:underline;white-space:nowrap}
+.reg-answer{background:var(--grn)}
+.reg-answer.wait{background:var(--red)}
+.reg-answer .reply-link{color:#fff}
 .reg-dl-wrap{display:flex;align-items:center;justify-content:center;width:100%;gap:2px}
 .reg-dl-head{color:var(--red)}
 .dl-btn{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:1px solid transparent;border-radius:4pt;background:transparent;color:var(--red);cursor:pointer;flex-shrink:0;transition:all .1s;padding:0}
@@ -153,6 +152,45 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
 .reg-filter-icon{position:absolute;left:8px;top:50%;transform:translateY(-50%);color:var(--tx3);pointer-events:none}
 .pin-chip{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:10px;background:var(--acc-bg);color:var(--acc);border:1px solid var(--acc-brd);white-space:nowrap;user-select:none}
 .pin-x{border:none;background:none;color:inherit;cursor:pointer;font-size:13px;line-height:1;padding:0 0 0 2px;font-family:inherit}
+
+/* Кнопка «Удалить последний» (как в decimal number) */
+.btn-del-last{display:flex;align-items:center;justify-content:center;gap:6px;background:transparent;color:var(--red);border:1px solid var(--red-brd);border-radius:var(--r);padding:9px 14px;font-family:inherit;font-size:12px;font-weight:500;cursor:pointer;transition:background .15s,opacity .15s;white-space:nowrap;flex-shrink:0}
+.btn-del-last:hover:not(:disabled){background:var(--red-bg)}
+.btn-del-last:disabled{opacity:.35;cursor:not-allowed}
+
+/* Ячейка «Создан»: кто добавил (аватар с инициалами) и когда — как в decimal number */
+.reg-author{padding:6px 8px;text-align:center}
+.avatar{display:inline-flex;align-items:center;justify-content:center;width:26px;height:22px;border-radius:4pt;color:#fff;font-size:11px;font-weight:600;font-family:inherit;cursor:default;position:relative;user-select:none;margin:0 auto}
+.avatar[data-tooltip]:hover::after{
+  content:attr(data-tooltip);
+  position:absolute;
+  bottom:calc(100% + 6px);
+  left:50%;
+  transform:translateX(-50%);
+  background:var(--tx);
+  color:#fff;
+  padding:6px 10px;
+  border-radius:var(--r);
+  font-size:11px;
+  font-weight:400;
+  white-space:pre;
+  z-index:1000;
+  box-shadow:0 4px 12px rgba(0,0,0,.15);
+  pointer-events:none;
+  text-align:left;
+  letter-spacing:0;
+}
+.avatar[data-tooltip]:hover::before{
+  content:'';
+  position:absolute;
+  bottom:calc(100% + 1px);
+  left:50%;
+  transform:translateX(-50%);
+  border:5px solid transparent;
+  border-top-color:var(--tx);
+  z-index:1000;
+  pointer-events:none;
+}
 
 .reg-actions{white-space:nowrap;width:48px;text-align:right}
 .reg-actions-wrap{display:flex;justify-content:flex-end;align-items:center;gap:4px}
@@ -226,7 +264,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
             </div>
           </div>
           <div class="form-group">
-            <label class="form-label">Исходящий номер (у отправителя)</label>
+            <label class="form-label">Исходящий номер</label>
             <input class="form-input mono" id="fInSenderNum" placeholder="№ документа отправителя">
             <span class="form-hint"></span>
           </div>
@@ -258,8 +296,9 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
           <label class="form-label">Краткое содержание</label>
           <textarea class="form-textarea" id="fInSummary" placeholder="О чём письмо…"></textarea>
         </div>
-        <!-- Вложение (15% ширины) на одной строке с «Добавить входящее» -->
-        <div class="form-row" style="grid-template-columns:15% 1fr;margin-bottom:0">
+        <!-- Вложение (15% ширины), «Добавить входящее» и «Удалить последний»
+             (как в decimal number) — на одной строке -->
+        <div class="form-row" style="grid-template-columns:15% 1fr auto;margin-bottom:0">
           <div class="form-group">
             <input type="file" id="fInFile" accept=".pdf,application/pdf" style="display:none">
             <button type="button" class="btn-file" id="btnInFile" title="Выбрать PDF-файл">
@@ -272,6 +311,12 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
             <button class="btn-add" id="btnAddIn" onclick="submitIncoming()">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
               Добавить входящее
+            </button>
+          </div>
+          <div class="form-group">
+            <button class="btn-del-last" id="btnDelLastIn" disabled title="Нет записей">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+              Удалить последний
             </button>
           </div>
         </div>
@@ -384,8 +429,9 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
           <label class="form-label">Краткое содержание</label>
           <textarea class="form-textarea" id="fOutSummary" placeholder="О чём письмо…"></textarea>
         </div>
-        <!-- Вложение (15% ширины) на одной строке с «Добавить исходящее» -->
-        <div class="form-row" style="grid-template-columns:15% 1fr;margin-bottom:0">
+        <!-- Вложение (15% ширины), «Добавить исходящее» и «Удалить последний»
+             — на одной строке -->
+        <div class="form-row" style="grid-template-columns:15% 1fr auto;margin-bottom:0">
           <div class="form-group">
             <input type="file" id="fOutFile" accept=".pdf,application/pdf" style="display:none">
             <button type="button" class="btn-file" id="btnOutFile" title="Выбрать PDF-файл">
@@ -398,6 +444,12 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
             <button class="btn-add" id="btnAddOut" onclick="submitOutgoing()">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
               Добавить исходящее
+            </button>
+          </div>
+          <div class="form-group">
+            <button class="btn-del-last" id="btnDelLastOut" disabled title="Нет записей">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+              Удалить последний
             </button>
           </div>
         </div>
@@ -438,7 +490,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.15.0</footer>
+<footer class="ver-footer">v0.16.0</footer>
 
 <script>
 'use strict';
@@ -466,6 +518,8 @@ var COLS = {
     FROM: 'letter_from',          // Text — «Отправитель» (фамилия из $Contacts организации; столбец добавить в incoming_letters!)
     TO: 'letter_to',              // Reference → Team — «Кому»
     REPLY_REQ: 'ReplyRequired',   // Bool — «Требуется ответ»
+    CREATED_BY: 'created_by',     // Text — кто добавил (виджет пишет сам)
+    CREATED_AT: 'created_at',     // Int — когда добавил (эпоха, сек; виджет пишет сам)
     ATT: 'attachments'            // Text — ссылка на файл на NAS (наполнит будущий FastAPI-модуль)
   },
   OUT: {
@@ -477,6 +531,8 @@ var COLS = {
     SIGNED: 'SignedBy',           // Reference → Employees — «Кем подписан»
     EXEC: 'Executor',             // Reference → Employees — «Исполнитель»
     RELATED: 'RelatedIncoming',   // Reference → incoming_letters — «Входящее письмо»
+    CREATED_BY: 'created_by',     // Text — кто добавил (виджет пишет сам)
+    CREATED_AT: 'created_at',     // Int — когда добавил (эпоха, сек; виджет пишет сам)
     ATT: 'attachments'            // Text — ссылка на файл на NAS (наполнит будущий FastAPI-модуль)
   },
   ORG: { NAME: 'Name', CONTACTS: 'Contacts' }, // Contacts — фамилии через запятую (подсказки в выборе отправителя/получателя)
@@ -536,11 +592,11 @@ var SIDES = {
 // регистронезависимо через colGetterRaw).
 function inRowSpec() {
   var c = COLS.IN;
-  return { regnum: c.REGNUM, date: c.DATE, org: c.ORG, from: c.FROM, senderNum: c.SENDER_NUM, senderDate: c.SENDER_DATE, summary: c.SUMMARY, to: c.TO, replyReq: c.REPLY_REQ, attachments: c.ATT };
+  return { regnum: c.REGNUM, date: c.DATE, org: c.ORG, from: c.FROM, senderNum: c.SENDER_NUM, senderDate: c.SENDER_DATE, summary: c.SUMMARY, to: c.TO, replyReq: c.REPLY_REQ, createdBy: c.CREATED_BY, createdAt: c.CREATED_AT, attachments: c.ATT };
 }
 function outRowSpec() {
   var c = COLS.OUT;
-  return { regnum: c.REGNUM, date: c.DATE, org: c.ORG, recipient: c.RECIPIENT, summary: c.SUMMARY, signed: c.SIGNED, exec: c.EXEC, related: c.RELATED, attachments: c.ATT };
+  return { regnum: c.REGNUM, date: c.DATE, org: c.ORG, recipient: c.RECIPIENT, summary: c.SUMMARY, signed: c.SIGNED, exec: c.EXEC, related: c.RELATED, createdBy: c.CREATED_BY, createdAt: c.CREATED_AT, attachments: c.ATT };
 }
 
 var state = {
@@ -735,6 +791,7 @@ function loadRegistry(side) {
     updateConnLabel();
     renderYearBar(side);
     updatePreviews();
+    updateDeleteBtns();
     // Не перерисовывать реестр, пока пользователь редактирует строку: пакетное
     // обновление снесло бы недосохранённые значения полей (эталон перерисовывает
     // всегда, но у него обновление приходит только по onRecords, а у нас ещё и
@@ -745,6 +802,7 @@ function loadRegistry(side) {
     st.error = String(err && err.message ? err.message : err);
     console.error('[correspondence-book] не удалось загрузить таблицу ' + state.actual[actKey] + ':', err);
     updateConnLabel();
+    updateDeleteBtns();
     if (st.editId == null) renderRegistry(side);
   });
 }
@@ -796,6 +854,19 @@ function shortCodeForRegNumber(outRec) {
 // ---------- Grist wiring (как в эталоне) ----------
 
 grist.ready({ requiredAccess: 'full' });
+
+// Текущий пользователь — пишется в created_by при добавлении записи
+// (столбец created_by/created_at в обеих таблицах, как в decimal number)
+var currentUser = { name: '', email: '' };
+try {
+  if (typeof grist.getUserProfile === 'function') {
+    grist.getUserProfile().then(function (p) { if (p) currentUser = p; }).catch(function () {});
+  }
+} catch (e) { /* профиль недоступен — created_by останется пустым */ }
+
+function currentUserLabel() {
+  return currentUser.name || currentUser.email || '';
+}
 
 // Секцию желательно привязать к таблице Incoming — тогда onRecords даёт
 // мгновенные обновления. Если секция без таблицы-источника, виджет всё равно
@@ -912,7 +983,6 @@ function checkSvg() { return '<svg width="11" height="11" viewBox="0 0 24 24" fi
 function xSvg() { return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>'; }
 function downloadSvg() { return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 21h16"/></svg>'; }
 function pdfSvg() { return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 11h3M9 14h6M9 17h6"/></svg>'; }
-function trashSvg() { return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6M14 11v6"/></svg>'; }
 
 // ---------- Валидация ----------
 
@@ -1359,7 +1429,9 @@ function submitIncoming() {
   fields[COLS.IN.SUMMARY] = document.getElementById('fInSummary').value.trim();
   fields[COLS.IN.TO] = toId;
   fields[COLS.IN.REPLY_REQ] = document.getElementById('fInReplyReq').value === '1';
-  // regnumber НЕ пишем: это формульный столбец Grist (год из date + счётчик),
+  fields[COLS.IN.CREATED_BY] = currentUserLabel();
+  fields[COLS.IN.CREATED_AT] = Math.floor(Date.now() / 1000);
+  // regnumber НЕ пишем: это триггер-формула Grist (год из date + счётчик),
   // номер появится у записи сразу после AddRecord и приедет с ближайшим refresh'ем.
   grist.docApi.applyUserActions([['AddRecord', state.actual.IN, null, fields]]).then(function (res) {
     var rowId = res && res.retValues && res.retValues[0];
@@ -1374,6 +1446,8 @@ function submitIncoming() {
       summary: fields[COLS.IN.SUMMARY],
       to: toId,
       replyReq: fields[COLS.IN.REPLY_REQ],
+      createdBy: fields[COLS.IN.CREATED_BY],
+      createdAt: fields[COLS.IN.CREATED_AT],
       attachments: ''
     };
     state.in.records.push(rec);
@@ -1381,6 +1455,7 @@ function submitIncoming() {
     resetInForm();
     renderYearBar('in');
     renderRegistry('in');
+    updateDeleteBtns();
     if (file) {
       // ALSO-FASTAPI: сюда встанет отправка file в FastAPI (NAS) и запись
       // возвращённой ссылки в столбец attachments. Пока сервис не реализован,
@@ -1420,7 +1495,9 @@ function submitOutgoing() {
   fields[COLS.OUT.SIGNED] = signedId;
   fields[COLS.OUT.EXEC] = execId;
   fields[COLS.OUT.RELATED] = relatedId;
-  // regnumber НЕ пишем: формульный столбец Grist (год из date + счётчик + код
+  fields[COLS.OUT.CREATED_BY] = currentUserLabel();
+  fields[COLS.OUT.CREATED_AT] = Math.floor(Date.now() / 1000);
+  // regnumber НЕ пишем: триггер-формула Grist (год из date + счётчик + код
   // FF исполнителя) — номер появится у записи сразу после AddRecord.
   grist.docApi.applyUserActions([['AddRecord', state.actual.OUT, null, fields]]).then(function (res) {
     var rowId = res && res.retValues && res.retValues[0];
@@ -1434,6 +1511,8 @@ function submitOutgoing() {
       signed: signedId,
       exec: execId,
       related: relatedId,
+      createdBy: fields[COLS.OUT.CREATED_BY],
+      createdAt: fields[COLS.OUT.CREATED_AT],
       attachments: ''
     };
     state.out.records.push(rec);
@@ -1441,6 +1520,7 @@ function submitOutgoing() {
     resetOutForm();
     renderYearBar('out');
     renderRegistry('out');
+    updateDeleteBtns();
     if (file) {
       // ALSO-FASTAPI: отправка file в FastAPI (NAS) и запись ссылки в
       // attachments — см. комментарий в submitIncoming.
@@ -1469,30 +1549,21 @@ function regnumOfId(side, id) {
   return '#' + id;
 }
 
-function buildReplyCell(r) {
-  var wrap = document.createElement('div');
-  wrap.className = 'reg-reply-wrap';
-  var st = replyState(r);
-  var sq = document.createElement('span');
-  sq.className = 'reply-sq ' + (st === 'wait' ? 'red' : (st === 'done' ? 'grn' : 'gray'));
-  if (st === 'wait') sq.title = 'Ответ требуется — ответа ещё нет';
-  else if (st === 'done') sq.title = 'Ответ дан';
-  else sq.title = 'Ответ не требуется';
-  wrap.appendChild(sq);
-  if (st === 'done') {
-    repliesFor(r.id).forEach(function (rep) {
-      var link = document.createElement('span');
-      link.className = 'reply-link';
-      link.textContent = rep.regnum || ('#' + rep.id);
-      link.title = 'Открыть ответ в «Исходящих»';
-      link.addEventListener('click', function (e) {
-        e.stopPropagation();
-        openOutForIncoming(r.id);
-      });
-      wrap.appendChild(link);
+// Ссылки на ответы в ячейке «Ответ» (белые, на зелёной заливке)
+function buildReplyLinks(r) {
+  var frag = document.createDocumentFragment();
+  repliesFor(r.id).forEach(function (rep) {
+    var link = document.createElement('span');
+    link.className = 'reply-link';
+    link.textContent = rep.regnum || ('#' + rep.id);
+    link.title = 'Открыть ответ в «Исходящих»';
+    link.addEventListener('click', function (e) {
+      e.stopPropagation();
+      openOutForIncoming(r.id);
     });
-  }
-  return wrap;
+    frag.appendChild(link);
+  });
+  return frag;
 }
 
 // Переход на вкладку «Исходящие» с программным фильтром по письму (плашка)
@@ -1540,24 +1611,46 @@ function prefillOutReply(inRec) {
   document.getElementById('main').scrollTop = 0;
 }
 
-// ---------- Удаление ----------
+// ---------- Удаление: только последний номер, кнопкой «Удалить последний» ----------
 
-function deleteRecord(side, r) {
+// Последняя добавленная запись (максимальный rowId) — её удаление безопасно
+// для счётчика номеров
+function lastRecord(side) {
+  var st = state[side];
+  var last = null;
+  st.records.forEach(function (r) {
+    if (!last || r.id > last.id) last = r;
+  });
+  return last;
+}
+
+function updateDeleteBtns() {
+  ['in', 'out'].forEach(function (side) {
+    var btn = document.getElementById(side === 'in' ? 'btnDelLastIn' : 'btnDelLastOut');
+    var last = lastRecord(side);
+    btn.disabled = !last;
+    btn.title = last
+      ? ('Удалить последний номер:\n' + (last.regnum || ('#' + last.id)) + ' — ' + orgNameOf(last.org))
+      : 'Нет записей';
+  });
+}
+
+function deleteLast(side) {
+  var last = lastRecord(side);
+  if (!last) return;
+  var label = (last.regnum || ('#' + last.id)) + (last.summary ? ' — ' + last.summary : '');
+  if (!window.confirm('Удалить последний номер?\n' + label)) return;
   var actKey = SIDES[side].actKey;
-  if (!isLastOfYear(side, r)) {
-    window.alert('Удалять можно только последнюю запись года — удаление из середины собьёт счётчик номеров.');
-    return;
-  }
-  if (!window.confirm('Удалить запись «' + (r.regnum || '#' + r.id) + '»?')) return;
-  grist.docApi.applyUserActions([['DeleteRecord', state.actual[actKey], r.id]]).then(function () {
+  grist.docApi.applyUserActions([['DeleteRecord', state.actual[actKey], last.id]]).then(function () {
     var st = state[side];
-    st.records = st.records.filter(function (x) { return x.id !== r.id; });
-    if (st.editId === r.id) st.editId = null;
+    st.records = st.records.filter(function (x) { return x.id !== last.id; });
+    if (st.editId === last.id) st.editId = null;
     if (side === 'out') rebuildOutIndex(); else rebuildInById();
     updateConnLabel();
     renderYearBar(side);
     renderRegistry(side);
     updatePreviews();
+    updateDeleteBtns();
   }).catch(showError);
 }
 
@@ -1574,23 +1667,8 @@ function rowHaystack(side, r) {
     .map(function (v) { return String(v || '').toLowerCase(); }).join(' ');
 }
 
-// Удалять безопасно только последнюю запись за её год: номер назначает
-// триггер-формула («сколько строк года — плюс один»), удаление из середины
-// сдвинет номера последующих строк этого года и сломает счётчик
-function isLastOfYear(side, r) {
-  var y = dateToYear(r.date);
-  var records = state[side].records;
-  for (var i = 0; i < records.length; i++) {
-    var x = records[i];
-    if (x.id === r.id) continue;
-    if (dateToYear(x.date) === y && x.id > r.id) return false;
-  }
-  return true;
-}
-
-function buildActionsCell(side, r) {
-  var td = document.createElement('td');
-  td.className = 'reg-actions';
+// Кнопка редактирования в ячейке действий (удаление — кнопкой «Удалить последний»)
+function buildActionsCellContent(side, r) {
   var wrap = document.createElement('span');
   wrap.className = 'reg-actions-wrap';
   var editBtn = iconButton('cell-edit-btn', pencilSvg(), 'Редактировать');
@@ -1598,18 +1676,41 @@ function buildActionsCell(side, r) {
     state[side].editId = r.id;
     renderRegistry(side);
   });
-  var deletable = isLastOfYear(side, r);
-  var delBtn = iconButton('cell-edit-btn cancel', trashSvg(),
-    deletable ? 'Удалить' : 'Удалять можно только последнюю запись года — иначе собьётся счётчик номеров');
-  if (!deletable) {
-    delBtn.disabled = true;
-  } else {
-    delBtn.addEventListener('click', function () { deleteRecord(side, r); });
-  }
   wrap.appendChild(editBtn);
-  wrap.appendChild(delBtn);
-  td.appendChild(wrap);
+  return wrap;
+}
+
+// Ячейка «Создан»: кто добавил и когда — аватар с инициалами (как в decimal number)
+function buildAuthorCell(r) {
+  var td = document.createElement('td');
+  td.className = 'reg-author';
+  var author = r.created_by || '';
+  var dateStr = r.created_at ? formatDate(r.created_at) : '';
+  var div = document.createElement('div');
+  div.className = 'avatar';
+  div.setAttribute('data-tooltip', author ? (author + (dateStr ? '\n' + dateStr : '')) : '?');
+  div.style.background = author ? avatarColor(author) : 'var(--brd2)';
+  div.textContent = avatarInitials(author);
+  td.appendChild(div);
   return td;
+}
+
+// Стабильный цвет аватарки по имени пользователя (как в decimal number)
+function avatarColor(name) {
+  var lc = String(name).trim().toLowerCase();
+  if (lc === 'импорт' || lc === 'import') return '#9E9C94';
+  var colors = ['#1E4ED8', '#0D6E4E', '#92400E', '#991B1B', '#5B21B6', '#0369A1', '#166534', '#B45309', '#7C3AED', '#BE185D'];
+  var h = 0;
+  for (var i = 0; i < name.length; i++) h = ((h << 5) - h + name.charCodeAt(i)) | 0;
+  return colors[Math.abs(h) % colors.length];
+}
+
+function avatarInitials(name) {
+  if (!name) return '?';
+  var parts = String(name).trim().split(/\s+/);
+  return parts.length >= 2
+    ? (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase()
+    : parts[0].charAt(0).toUpperCase();
 }
 
 function buildRelatedCell(r) {
@@ -1674,19 +1775,19 @@ function renderRegistry(side) {
   table.className = 'reg-table';
   if (side === 'in') {
     table.innerHTML = registryHead(
-      '<col style="width:30px"><col style="width:8%"><col style="width:7%"><col style="width:12%"><col style="width:8%"><col style="width:8%"><col style="width:27%"><col style="width:10%"><col style="width:15%"><col style="width:5%">',
+      '<col style="width:30px"><col style="width:7%"><col style="width:7%"><col style="width:12%"><col style="width:8%"><col style="width:8%"><col style="width:25%"><col style="width:8%"><col style="width:13%"><col style="width:5%"><col style="width:6%">',
       '<th class="reg-dl-head" title="Скачать вложение">' + downloadSvg() + '</th>' +
       '<th>Рег. номер</th><th>Дата</th><th>Организация (контрагент)</th>' +
       '<th>Исх. номер</th><th>Дата исх.</th><th style="text-align:left">Краткое содержание</th>' +
-      '<th>Кому</th><th>Ответ</th><th></th>'
+      '<th>Кому</th><th>Ответ</th><th></th><th>Создан</th>'
     );
   } else {
     table.innerHTML = registryHead(
-      '<col style="width:30px"><col style="width:8%"><col style="width:7%"><col style="width:12%"><col style="width:9%"><col style="width:28%"><col style="width:10%"><col style="width:10%"><col style="width:11%"><col style="width:5%">',
+      '<col style="width:30px"><col style="width:7%"><col style="width:7%"><col style="width:12%"><col style="width:9%"><col style="width:25%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:5%"><col style="width:6%">',
       '<th class="reg-dl-head" title="Скачать вложение">' + downloadSvg() + '</th>' +
       '<th>Рег. номер</th><th>Дата</th><th>Организация</th>' +
-      '<th>Фамилия получателя</th><th style="text-align:left">Краткое содержание</th>' +
-      '<th>Кем подписан</th><th>Исполнитель</th><th>Вх. письмо</th><th></th>'
+      '<th>Получатель</th><th style="text-align:left">Краткое содержание</th>' +
+      '<th>Кем подписан</th><th>Исполнитель</th><th>Вх. письмо</th><th></th><th>Создан</th>'
     );
   }
   var tbody = table.querySelector('tbody');
@@ -1695,11 +1796,12 @@ function renderRegistry(side) {
     var tr = document.createElement('tr');
     if (st.editId === r.id) {
       tr.appendChild((side === 'in') ? editableRowIn(r) : editableRowOut(r));
+      tr.appendChild(buildAuthorCell(r));
     } else if (side === 'in') {
       tr.innerHTML =
         '<td class="reg-dl"></td><td class="reg-dn"></td><td class="reg-date"></td><td></td>' +
         '<td class="reg-mono"></td><td class="reg-date"></td><td class="reg-name"></td>' +
-        '<td></td><td class="reg-reply"></td><td class="reg-actions"></td>';
+        '<td></td><td class="reg-answer"></td><td class="reg-actions"></td><td class="reg-author"></td>';
       var c = tr.children;
       c[0].appendChild(buildDownloadCellContent(side, r));
       c[1].textContent = r.regnum || '';
@@ -1709,13 +1811,19 @@ function renderRegistry(side) {
       c[5].textContent = r.senderDate || '';
       c[6].textContent = r.summary || '';
       c[7].textContent = empNameOf(r.to);
-      c[8].appendChild(buildReplyCell(r));
+      // «Ответ» — вся ячейка зелёная (ответ дан: с ссылкой на исходящее;
+      // не требуется: просто зелёная) или красная (требуется, ответа нет)
+      var rs = replyState(r);
+      c[8].className = 'reg-answer' + (rs === 'wait' ? ' wait' : '');
+      c[8].title = rs === 'wait' ? 'Ответ требуется — ответа ещё нет' : (rs === 'done' ? 'Ответ дан' : 'Ответ не требуется');
+      if (rs === 'done') c[8].appendChild(buildReplyLinks(r));
       c[9].appendChild(buildActionsCellContent(side, r));
+      tr.appendChild(buildAuthorCell(r));
       bindRowDblClick(tr, side, r);
     } else {
       tr.innerHTML =
         '<td class="reg-dl"></td><td class="reg-dn"></td><td class="reg-date"></td><td></td>' +
-        '<td></td><td class="reg-name"></td><td></td><td></td><td class="reg-reply"></td><td class="reg-actions"></td>';
+        '<td></td><td class="reg-name"></td><td></td><td></td><td class="reg-reply"></td><td class="reg-actions"></td><td class="reg-author"></td>';
       var c = tr.children;
       c[0].appendChild(buildDownloadCellContent(side, r));
       c[1].textContent = r.regnum || '';
@@ -1727,6 +1835,7 @@ function renderRegistry(side) {
       c[7].textContent = empNameOf(r.exec);
       c[8].appendChild(buildRelatedCell(r));
       c[9].appendChild(buildActionsCellContent(side, r));
+      tr.appendChild(buildAuthorCell(r));
       bindRowDblClick(tr, side, r);
     }
     tbody.appendChild(tr);
@@ -1736,8 +1845,17 @@ function renderRegistry(side) {
   body.appendChild(table);
 }
 
+// Кнопка редактирования в ячейке действий (удаление — кнопкой «Удалить последний»)
 function buildActionsCellContent(side, r) {
-  return buildActionsCell(side, r);
+  var wrap = document.createElement('span');
+  wrap.className = 'reg-actions-wrap';
+  var editBtn = iconButton('cell-edit-btn', pencilSvg(), 'Редактировать');
+  editBtn.addEventListener('click', function () {
+    state[side].editId = r.id;
+    renderRegistry(side);
+  });
+  wrap.appendChild(editBtn);
+  return wrap;
 }
 
 // Редактирование строки по двойному клику или кнопке-карандашу (как в эталоне).
@@ -1925,6 +2043,9 @@ function editableRowIn(r) {
     renderRegistry('in');
   });
 
+  // Ячейка «Создан» (не редактируется)
+  frag.appendChild(buildAuthorCell(r));
+
   return frag;
 }
 
@@ -2108,6 +2229,9 @@ function editableRowOut(r) {
     state.out.editId = null;
     renderRegistry('out');
   });
+
+  // Ячейка «Создан» (не редактируется)
+  frag.appendChild(buildAuthorCell(r));
 
   return frag;
 }
@@ -2298,6 +2422,11 @@ function setFileButtonState(prefix) {
 
 document.getElementById('regInPinX').addEventListener('click', function () { clearPin('in'); });
 document.getElementById('regOutPinX').addEventListener('click', function () { clearPin('out'); });
+
+// Кнопки «Удалить последний» (как в decimal number: удаляет последнюю
+// добавленную запись текущей вкладки)
+document.getElementById('btnDelLastIn').addEventListener('click', function () { deleteLast('in'); });
+document.getElementById('btnDelLastOut').addEventListener('click', function () { deleteLast('out'); });
 
 // ---------- Инициализация ----------
 
