@@ -48,7 +48,12 @@ API — из эталонного `widget-inventory-book`; вкладки-«ли
 - `0.10.0` — «Отправитель» (подписан как остальные) и «Получатель» —
   ссылки на **Organizations** (получатель конвертировать из Text);
   при выборе «В ответ» получатель заполняется автоматически — от кого
-  пришло входящее, тому уходит ответ.
+  пришло входящее, тому уходит ответ;
+- `0.11.0` — «Отправитель» и «Получатель» уточнены до **контактных лиц**:
+  в Organizations столбец Contacts становится RefList → новая таблица
+  **Contacts** (строка = фамилия); оба поля — Reference → Contacts,
+  автокомплит показывает фамилии организации из её $Contacts; «В ответ»
+  дополнительно автозаполняет организацию исходящего.
 
 ## Схема таблиц Grist
 
@@ -59,10 +64,11 @@ API — из эталонного `widget-inventory-book`; вкладки-«ли
 | `regnumber` | **Формула** (Text) | Рег. номер | считает Grist: год из `date` + счётчик `000` (напр. `26-001`) — см. формулу ниже |
 | `Date` | Date | Дата | обязательно; виджет подставляет сегодняшний день |
 | `Org` | Reference → Organizations | Организация (контрагент) | обязательно |
+| `letter_from` | Reference → Contacts | Отправитель (от кого) | контакт организации из её `$Contacts` |
 | `SenderRefNumber` | Text | Исходящий номер (у отправителя) | необязательно |
 | `senderrefdate` | Date | Дата исходящего (у отправителя) | необязательно, поле даты |
 | `Summary` | Text | Краткое содержание | необязательно |
-| `letter_to` | Reference → Employees | Кому | необязательно |
+| `letter_to` | Reference → Team | Кому | необязательно |
 | `ReplyRequired` | Bool | Требуется ответ | переключатель «Да/Нет» в форме |
 | `attachments` | Text | Вложение | ссылка на файл на NAS (наполнит будущий FastAPI-модуль) |
 
@@ -94,10 +100,10 @@ return "%s-%s" % (year, str(prev + 1).zfill(3))
 | `regnumber` | **Формула** (Text) | Рег. номер | год из `date` + счётчик + краткий код исполнителя (напр. `26-014АИ`) |
 | `Date` | Date | Дата | обязательно |
 | `Org` | Reference → Organizations | Организация | обязательно |
-| `Recipient` | Text | Фамилия получателя | зависимый список фамилий выбранной организации |
+| `Recipient` | Reference → Contacts | Получатель | контакт организации из её `$Contacts`; автозаполняется при выборе «В ответ» |
 | `Summary` | Text | Краткое содержание | необязательно |
-| `SignedBy` | Reference → Employees | Кем подписан | обязательно |
-| `Executor` | Reference → Employees | Исполнитель | обязательно; его `ShortCode` идёт в номер |
+| `SignedBy` | Reference → Team | Кем подписан | обязательно |
+| `Executor` | Reference → Team | Исполнитель | обязательно; его `ShortCode` идёт в номер |
 | `RelatedIncoming` | Reference → incoming_letters | Входящее письмо | необязательно; display-столбец → `regnumber` |
 | `attachments` | Text | Вложение | ссылка на файл на NAS |
 
@@ -111,12 +117,21 @@ prev = len([r for r in Outgoing_letters.all
 return "%s-%s%s" % (year, str(prev + 1).zfill(3), ff)
 ```
 
-### Organizations и Employees — справочники
+### Справочники: Organizations, Contacts, Team
 
-Имена таблиц/столбцов пока прежние (`Organizations`: `Name`, `Contacts` —
-фамилии через запятую; `Employees`: `Name`, `ShortCode` — код `FF`).
-Пользователь сообщит новые имена, когда таблицы и их виджеты будут созданы —
-меняются они в двух константах (`TBL` и `COLS`) в начале `index.html`.
+- **Organizations**: `Name` (Организация), `Contacts` — **RefList → Contacts**
+  (список фамилий контактных лиц этой организации).
+- **Contacts**: `Name` (Фамилия) — первичный столбец; строка = контактное лицо.
+  На эти строки ссылаются `incoming_letters.letter_from` и
+  `outgoing_letters.Recipient` («от кого» / «кому» — одно и то же поле).
+- **Team** (сотрудники): `name` (ФИО), `ShortCode` (краткий код `FF`).
+
+Миграция со старой схемы: Organizations.Contacts был текстом через запятую —
+создать таблицу Contacts (строки-фамилии), сменить тип Organizations.Contacts
+на RefList → Contacts и проставить списки; `incoming_letters.letter_from`
+добавить как Reference → Contacts; `outgoing_letters.Recipient` конвертировать
+из Text в Reference → Contacts. Все имена меняются в константах `TBL`/`COLS`
+в начале `index.html`.
 
 ## Вложения (FastAPI → NAS) — задел
 
