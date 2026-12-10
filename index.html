@@ -192,9 +192,10 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
     <div class="panel">
       <div class="ph"><span class="ph-title">Регистрация входящего письма</span></div>
       <div class="pb">
-        <!-- ВСЕ поля входящего — в ОДНОЙ строке (по ТЗ): рег.номер сжат на 40%
-             (78px), освобождённое место отдано «Кому» (0.41fr) -->
-        <div class="form-row" style="grid-template-columns:78px 120px 0.67fr 0.5fr 120px 0.41fr 78px">
+        <!-- ВСЕ поля входящего — в ОДНОЙ строке (по ТЗ): рег.номер сжат (78px);
+             «Отправитель» (без надписи) вставлен между организацией и исх.номером,
+             по размеру ≈ «Кому» (оба 0.37fr) -->
+        <div class="form-row" style="grid-template-columns:78px 120px 0.67fr 0.37fr 0.5fr 120px 0.37fr 78px">
           <div class="form-group">
             <label class="form-label">Рег. номер</label>
             <input class="form-input formed-num" id="fInRegNum" readonly value="—">
@@ -214,6 +215,16 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
               <div class="ac-drop" id="fInOrgDrop"></div>
             </div>
             <span class="form-hint" id="hintInOrg"></span>
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="visibility:hidden">Отправитель</label>
+            <div class="ac-wrap">
+              <input class="form-input" id="fInFromInput" placeholder="Поиск сотрудника…" autocomplete="off">
+              <button type="button" class="ac-clear-btn" id="fInFromClear" title="Очистить">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
+              <div class="ac-drop" id="fInFromDrop"></div>
+            </div>
           </div>
           <div class="form-group">
             <label class="form-label">Исходящий номер (у отправителя)</label>
@@ -428,7 +439,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.08.0</footer>
+<footer class="ver-footer">v0.09.0</footer>
 
 <script>
 'use strict';
@@ -440,10 +451,9 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
 var TBL = {
   INCOMING: 'incoming_letters',
   OUTGOING: 'outgoing_letters',
-  // Справочники оставлены прежними до появления их таблиц/виджетов —
-  // имена придут от пользователя, поменять здесь (см. также COLS ниже)
   ORGANIZATIONS: 'Organizations',
-  EMPLOYEES: 'Employees'
+  // Справочник сотрудников у пользователя называется Team (задано 10.12.2026)
+  EMPLOYEES: 'Team'
 };
 
 var COLS = {
@@ -454,7 +464,8 @@ var COLS = {
     SENDER_NUM: 'SenderRefNumber',// Text — «Исходящий номер (у отправителя)»
     SENDER_DATE: 'senderrefdate', // Date — «Дата исходящего (у отправителя)», необязательное
     SUMMARY: 'Summary',           // Text — «Краткое содержание»
-    TO: 'letter_to',              // Reference → Employees — «Кому»
+    FROM: 'letter_from',          // Reference → Team — «Отправитель» (столбец добавить в incoming_letters!)
+    TO: 'letter_to',              // Reference → Team — «Кому»
     REPLY_REQ: 'ReplyRequired',   // Bool — «Требуется ответ»
     ATT: 'attachments'            // Text — ссылка на файл на NAS (наполнит будущий FastAPI-модуль)
   },
@@ -470,7 +481,9 @@ var COLS = {
     ATT: 'attachments'            // Text — ссылка на файл на NAS (наполнит будущий FastAPI-модуль)
   },
   ORG: { NAME: 'Name', CONTACTS: 'Contacts' }, // Contacts — фамилии через запятую
-  EMP: { NAME: 'Name', SHORT: 'ShortCode' }    // ShortCode — краткий код имени FF
+  // Team: имя подтверждено пользователем ($name); ShortCode в Team пока не
+  // подтверждён — если столбца нет, прогноз номера исходящего останется без FF
+  EMP: { NAME: 'name', SHORT: 'ShortCode' }
 };
 
 // Кандидаты имён таблиц: Grist tableId регистрозависим, а пользователи часто
@@ -524,7 +537,7 @@ var SIDES = {
 // регистронезависимо через colGetterRaw).
 function inRowSpec() {
   var c = COLS.IN;
-  return { regnum: c.REGNUM, date: c.DATE, org: c.ORG, senderNum: c.SENDER_NUM, senderDate: c.SENDER_DATE, summary: c.SUMMARY, to: c.TO, replyReq: c.REPLY_REQ, attachments: c.ATT };
+  return { regnum: c.REGNUM, date: c.DATE, org: c.ORG, from: c.FROM, senderNum: c.SENDER_NUM, senderDate: c.SENDER_DATE, summary: c.SUMMARY, to: c.TO, replyReq: c.REPLY_REQ, attachments: c.ATT };
 }
 function outRowSpec() {
   var c = COLS.OUT;
@@ -554,6 +567,7 @@ var state = {
 
 var chosenInOrg = 0;   // выбранная в форме «Входящие» организация (rowId или 0)
 var chosenOutOrg = 0;  // выбранная в форме «Исходящие» организация (rowId или 0)
+var chosenInFrom = 0;  // «Отправитель» во входящих (rowId сотрудника Team или 0)
 var chosenInTo = 0;    // выбранный в форме «Кому» сотрудник (rowId или 0)
 var chosenOutSigned = 0;   // «Кем подписан» (rowId сотрудника или 0)
 var chosenOutExec = 0;     // «Исполнитель» (rowId сотрудника или 0)
@@ -1220,6 +1234,9 @@ function resetInForm() {
   document.getElementById('fInSenderNum').value = '';
   document.getElementById('fInSenderDate').value = '';
   document.getElementById('fInSummary').value = '';
+  chosenInFrom = 0;
+  document.getElementById('fInFromInput').value = '';
+  document.getElementById('fInFromClear').classList.remove('on');
   chosenInTo = 0;
   document.getElementById('fInToInput').value = '';
   document.getElementById('fInToClear').classList.remove('on');
@@ -1334,6 +1351,7 @@ function submitIncoming() {
   var fields = {};
   fields[COLS.IN.DATE] = inputValueToDate(fDate.value);
   fields[COLS.IN.ORG] = chosenInOrg;
+  fields[COLS.IN.FROM] = chosenInFrom;
   fields[COLS.IN.SENDER_NUM] = document.getElementById('fInSenderNum').value.trim();
   fields[COLS.IN.SENDER_DATE] = inputValueToDate(document.getElementById('fInSenderDate').value);
   fields[COLS.IN.SUMMARY] = document.getElementById('fInSummary').value.trim();
@@ -1348,6 +1366,7 @@ function submitIncoming() {
       regnum: '',
       date: fields[COLS.IN.DATE],
       org: chosenInOrg,
+      from: chosenInFrom,
       senderNum: fields[COLS.IN.SENDER_NUM],
       senderDate: fields[COLS.IN.SENDER_DATE],
       summary: fields[COLS.IN.SUMMARY],
@@ -2078,6 +2097,19 @@ bindOrgAc(
     clearInvalid(document.getElementById('fInOrgInput'), document.getElementById('hintInOrg'));
   },
   null
+);
+
+// Автокомплит «Отправитель» (без надписи над полем) — как «Кому»
+bindEmployeeAc(
+  document.getElementById('fInFromInput'),
+  document.getElementById('fInFromDrop'),
+  document.getElementById('fInFromClear'),
+  function () { return chosenInFrom; },
+  function (v) {
+    chosenInFrom = v;
+    document.getElementById('fInFromInput').value = v ? empNameOf(v) : '';
+    document.getElementById('fInFromClear').classList.toggle('on', !!document.getElementById('fInFromInput').value.trim());
+  }
 );
 
 // Автокомплит «Кому» — как у организации: поиск по ФИО/коду из справочника
