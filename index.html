@@ -225,7 +225,13 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
           </div>
           <div class="form-group">
             <label class="form-label">Кому</label>
-            <select class="form-select" id="fInTo"></select>
+            <div class="ac-wrap">
+              <input class="form-input" id="fInToInput" placeholder="Поиск сотрудника…" autocomplete="off">
+              <button type="button" class="ac-clear-btn" id="fInToClear" title="Очистить">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
+              <div class="ac-drop" id="fInToDrop"></div>
+            </div>
             <span class="form-hint"></span>
           </div>
           <div class="form-group">
@@ -400,7 +406,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.04.0</footer>
+<footer class="ver-footer">v0.05.0</footer>
 
 <script>
 'use strict';
@@ -526,6 +532,7 @@ var state = {
 
 var chosenInOrg = 0;   // выбранная в форме «Входящие» организация (rowId или 0)
 var chosenOutOrg = 0;  // выбранная в форме «Исходящие» организация (rowId или 0)
+var chosenInTo = 0;    // выбранный в форме «Кому» сотрудник (rowId или 0)
 
 // ---------- Общие утилиты (из эталонного виджета) ----------
 
@@ -952,6 +959,69 @@ function bindOrgAc(input, drop, clearBtn, getOrg, setOrg, onChange) {
   refreshClear();
 }
 
+// Автокомплит сотрудников (тот же паттерн ac-wrap, что у организаций): поиск
+// по ФИО и краткому коду. getEmp/setEmp работают с rowId сотрудника (или 0).
+function bindEmployeeAc(input, drop, clearBtn, getEmp, setEmp) {
+  function refreshClear() { clearBtn.classList.toggle('on', !!input.value.trim()); }
+  function renderDrop() {
+    var q = input.value.trim().toLowerCase();
+    drop.innerHTML = '';
+    if (!state.refsLoaded) {
+      var loading = document.createElement('div');
+      loading.className = 'ac-item';
+      loading.textContent = 'Загрузка справочника сотрудников…';
+      drop.appendChild(loading);
+      drop.classList.add('on');
+      return;
+    }
+    var matches = [];
+    Object.keys(state.empsById).forEach(function (id) {
+      var e = state.empsById[id];
+      var hay = ((e.name || '') + ' ' + (e.short || '')).toLowerCase();
+      if (!q || hay.indexOf(q) !== -1) matches.push(e);
+    });
+    matches = matches.slice(0, 40);
+    if (!matches.length) { drop.classList.remove('on'); return; }
+    matches.forEach(function (e) {
+      var item = document.createElement('div');
+      item.className = 'ac-item';
+      var code = document.createElement('span');
+      code.className = 'ac-code';
+      code.textContent = e.short || '';
+      var name = document.createElement('span');
+      name.className = 'ac-name';
+      name.textContent = e.name || ('#' + e.id);
+      item.appendChild(code);
+      item.appendChild(name);
+      item.addEventListener('mousedown', function (ev) {
+        ev.preventDefault();
+        setEmp(e.id);
+        drop.classList.remove('on');
+        refreshClear();
+      });
+      drop.appendChild(item);
+    });
+    drop.classList.add('on');
+  }
+  input.addEventListener('input', function () {
+    // Ручной набор текста сбрасывает выбор, пока не выбран сотрудник из списка:
+    // в записи пишется настоящий Reference, а не произвольный текст
+    if (getEmp() && input.value.trim().toLowerCase() !== empNameOf(getEmp()).toLowerCase()) setEmp(0);
+    refreshClear();
+    renderDrop();
+  });
+  input.addEventListener('focus', renderDrop);
+  input.addEventListener('blur', function () { setTimeout(function () { drop.classList.remove('on'); }, 120); });
+  clearBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+  clearBtn.addEventListener('click', function () {
+    setEmp(0);
+    input.value = '';
+    refreshClear();
+    drop.classList.remove('on');
+  });
+  refreshClear();
+}
+
 // ---------- Выпадающие списки сотрудников/писем ----------
 
 function fillEmployeeSelect(sel, valueId) {
@@ -971,7 +1041,6 @@ function fillEmployeeSelect(sel, valueId) {
 }
 
 function fillAllEmployeeSelects() {
-  fillEmployeeSelect(document.getElementById('fInTo'), parseInt(document.getElementById('fInTo').value, 10) || 0);
   fillEmployeeSelect(document.getElementById('fOutSigned'), parseInt(document.getElementById('fOutSigned').value, 10) || 0);
   fillEmployeeSelect(document.getElementById('fOutExec'), parseInt(document.getElementById('fOutExec').value, 10) || 0);
 }
@@ -1081,7 +1150,9 @@ function resetInForm() {
   document.getElementById('fInSenderNum').value = '';
   document.getElementById('fInSenderDate').value = '';
   document.getElementById('fInSummary').value = '';
-  document.getElementById('fInTo').value = '0';
+  chosenInTo = 0;
+  document.getElementById('fInToInput').value = '';
+  document.getElementById('fInToClear').classList.remove('on');
   document.getElementById('fInReplyReq').value = '0';
   document.getElementById('fInFile').value = '';
   setFileButtonState('In');
@@ -1182,7 +1253,7 @@ function submitIncoming() {
 
   var fileInput = document.getElementById('fInFile');
   var file = fileInput.files && fileInput.files[0];
-  var toId = parseInt(document.getElementById('fInTo').value, 10) || 0;
+  var toId = chosenInTo;
 
   var fields = {};
   fields[COLS.IN.DATE] = inputValueToDate(fDate.value);
@@ -1633,12 +1704,35 @@ function editableRowIn(r) {
   tdSummary.appendChild(inSummary);
   frag.appendChild(tdSummary);
 
+  var localTo = r.to || 0;
   var tdTo = document.createElement('td');
-  var inTo = document.createElement('select');
-  inTo.className = 'form-select';
-  fillEmployeeSelect(inTo, r.to || 0);
-  tdTo.appendChild(inTo);
+  var toWrap = document.createElement('span');
+  toWrap.className = 'ac-wrap';
+  var toInput = document.createElement('input');
+  toInput.className = 'form-input';
+  toInput.placeholder = 'Сотрудник…';
+  toInput.autocomplete = 'off';
+  var toClear = document.createElement('button');
+  toClear.type = 'button';
+  toClear.className = 'ac-clear-btn';
+  toClear.innerHTML = xSvg();
+  toClear.title = 'Очистить';
+  var toDrop = document.createElement('div');
+  toDrop.className = 'ac-drop';
+  toWrap.appendChild(toInput);
+  toWrap.appendChild(toClear);
+  toWrap.appendChild(toDrop);
+  tdTo.appendChild(toWrap);
   frag.appendChild(tdTo);
+  bindEmployeeAc(toInput, toDrop, toClear,
+    function () { return localTo; },
+    function (v) {
+      localTo = v;
+      toInput.value = v ? empNameOf(v) : '';
+      toClear.classList.toggle('on', !!toInput.value.trim());
+    });
+  toInput.value = localTo ? empNameOf(localTo) : '';
+  toClear.classList.toggle('on', !!toInput.value.trim());
 
   var tdReply = document.createElement('td');
   var replySel = document.createElement('select');
@@ -1682,7 +1776,7 @@ function editableRowIn(r) {
     fields[COLS.IN.SENDER_NUM] = inSenderNum.value.trim();
     fields[COLS.IN.SENDER_DATE] = inputValueToDate(inSenderDate.value);
     fields[COLS.IN.SUMMARY] = inSummary.value.trim();
-    fields[COLS.IN.TO] = parseInt(inTo.value, 10) || 0;
+    fields[COLS.IN.TO] = localTo;
     fields[COLS.IN.REPLY_REQ] = replySel.value === '1';
     grist.docApi.applyUserActions([['UpdateRecord', state.actual.IN, r.id, fields]]).then(function () {
       r.date = fields[COLS.IN.DATE];
@@ -1880,6 +1974,19 @@ bindOrgAc(
     clearInvalid(document.getElementById('fInOrgInput'), document.getElementById('hintInOrg'));
   },
   null
+);
+
+// Автокомплит «Кому» — как у организации: поиск по ФИО/коду из справочника
+bindEmployeeAc(
+  document.getElementById('fInToInput'),
+  document.getElementById('fInToDrop'),
+  document.getElementById('fInToClear'),
+  function () { return chosenInTo; },
+  function (v) {
+    chosenInTo = v;
+    document.getElementById('fInToInput').value = v ? empNameOf(v) : '';
+    document.getElementById('fInToClear').classList.toggle('on', !!document.getElementById('fInToInput').value.trim());
+  }
 );
 
 bindOrgAc(
