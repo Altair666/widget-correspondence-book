@@ -438,7 +438,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.14.0</footer>
+<footer class="ver-footer">v0.15.0</footer>
 
 <script>
 'use strict';
@@ -463,7 +463,7 @@ var COLS = {
     SENDER_NUM: 'SenderRefNumber',// Text — «Исходящий номер (у отправителя)»
     SENDER_DATE: 'senderrefdate', // Date — «Дата исходящего (у отправителя)», необязательное
     SUMMARY: 'Summary',           // Text — «Краткое содержание»
-    FROM: 'letter_from',          // Reference → Organizations — «Отправитель (от кого)» (столбец добавить в incoming_letters!)
+    FROM: 'letter_from',          // Text — «Отправитель» (фамилия из $Contacts организации; столбец добавить в incoming_letters!)
     TO: 'letter_to',              // Reference → Team — «Кому»
     REPLY_REQ: 'ReplyRequired',   // Bool — «Требуется ответ»
     ATT: 'attachments'            // Text — ссылка на файл на NAS (наполнит будущий FastAPI-модуль)
@@ -472,7 +472,7 @@ var COLS = {
     REGNUM: 'regnumber',          // ФОРМУЛА в Grist: год из date + счётчик + код FF. Виджет НЕ пишет
     DATE: 'Date',                 // Date — «Дата» (обязательное)
     ORG: 'Org',                   // Reference → Organizations
-    RECIPIENT: 'Recipient',       // Reference → Organizations — «Получатель» (конвертировать из Text!)
+    RECIPIENT: 'Recipient',       // Text — «Получатель» (фамилия; остаётся текстом, в Reference не конвертировать)
     SUMMARY: 'Summary',           // Text — «Краткое содержание»
     SIGNED: 'SignedBy',           // Reference → Employees — «Кем подписан»
     EXEC: 'Executor',             // Reference → Employees — «Исполнитель»
@@ -566,12 +566,12 @@ var state = {
 
 var chosenInOrg = 0;   // выбранная в форме «Входящие» организация (rowId или 0)
 var chosenOutOrg = 0;  // выбранная в форме «Исходящие» организация (rowId или 0)
-var chosenInFrom = 0;  // «Отправитель» во входящих (rowId организации или 0)
+var chosenInFrom = ''; // «Отправитель» во входящих (фамилия текстом или '')
 var chosenInTo = 0;    // выбранный в форме «Кому» сотрудник (rowId или 0)
 var chosenOutSigned = 0;   // «Кем подписан» (rowId сотрудника или 0)
 var chosenOutExec = 0;     // «Исполнитель» (rowId сотрудника или 0)
 var chosenOutRelated = 0;  // «В ответ» (rowId incoming_letters или 0)
-var chosenOutRecipient = 0; // «Получатель» в исходящих (rowId организации или 0)
+var chosenOutRecipient = ''; // «Получатель» в исходящих (фамилия текстом или '')
 
 // ---------- Общие утилиты (из эталонного виджета) ----------
 
@@ -1067,9 +1067,9 @@ function bindEmployeeAc(input, drop, clearBtn, getEmp, setEmp) {
 
 // Автокомплит для «Отправителя»/«Получателя»: список — ТОЛЬКО фамилии из
 // $Contacts той организации, что выбрана в поле «Организация» (getFilterOrg).
-// Выбор фамилии записывает Reference на строку Organizations (rowId фирмы),
-// в поле отображается фирма. getValue — текущее значение поля.
-function bindOrgPicker(input, drop, clearBtn, getFilterOrg, getValue, setOrg) {
+// Значение — фамилия ТЕКСТОМ (поле letter_from/Recipient — Text).
+// getValue — текущее значение, setValue — записать фамилию (или '').
+function bindOrgPicker(input, drop, clearBtn, getFilterOrg, getValue, setValue) {
   function refreshClear() { clearBtn.classList.toggle('on', !!input.value.trim()); }
   function renderDrop() {
     var q = input.value.trim().toLowerCase();
@@ -1112,7 +1112,7 @@ function bindOrgPicker(input, drop, clearBtn, getFilterOrg, getValue, setOrg) {
       item.appendChild(name);
       item.addEventListener('mousedown', function (ev) {
         ev.preventDefault();
-        setOrg(orgId);
+        setValue(f);
         drop.classList.remove('on');
         refreshClear();
       });
@@ -1121,9 +1121,8 @@ function bindOrgPicker(input, drop, clearBtn, getFilterOrg, getValue, setOrg) {
     drop.classList.add('on');
   }
   input.addEventListener('input', function () {
-    // Ручной набор сбрасывает выбор, пока не выбрана фамилия из списка: в записи
-    // пишется настоящий Reference, а не произвольный текст
-    if (getValue() && input.value.trim().toLowerCase() !== orgNameOf(getValue()).toLowerCase()) setOrg(0);
+    // Ручной набор сбрасывает выбор, пока фамилия не выбрана из списка
+    if (getValue() && input.value.trim().toLowerCase() !== String(getValue()).toLowerCase()) setValue('');
     refreshClear();
     renderDrop();
   });
@@ -1131,7 +1130,7 @@ function bindOrgPicker(input, drop, clearBtn, getFilterOrg, getValue, setOrg) {
   input.addEventListener('blur', function () { setTimeout(function () { drop.classList.remove('on'); }, 120); });
   clearBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
   clearBtn.addEventListener('click', function () {
-    setOrg(0);
+    setValue('');
     input.value = '';
     refreshClear();
     drop.classList.remove('on');
@@ -1238,7 +1237,7 @@ function resetInForm() {
   document.getElementById('fInSenderNum').value = '';
   document.getElementById('fInSenderDate').value = '';
   document.getElementById('fInSummary').value = '';
-  chosenInFrom = 0;
+  chosenInFrom = '';
   document.getElementById('fInFromInput').value = '';
   document.getElementById('fInFromClear').classList.remove('on');
   chosenInTo = 0;
@@ -1254,7 +1253,7 @@ function resetInForm() {
 
 function resetOutForm() {
   document.getElementById('fOutDate').value = dateToInputValue(Math.floor(Date.now() / 1000));
-  setOutRecipient(0);
+  setOutRecipient('');
   chosenOutSigned = 0;
   document.getElementById('fOutSignedInput').value = '';
   document.getElementById('fOutSignedClear').classList.remove('on');
@@ -1535,9 +1534,9 @@ function prefillOutReply(inRec) {
   chosenOutRelated = inRec.id;
   document.getElementById('fOutRelatedInput').value = inRec.regnum || ('#' + inRec.id);
   document.getElementById('fOutRelatedClear').classList.toggle('on', !!document.getElementById('fOutRelatedInput').value.trim());
-  // Ответ уходит туда же, откуда пришло письмо: организация и контакт
+  // Ответ уходит туда же, откуда пришло письмо: организация и фамилия отправителя
   setOutOrg(inRec.org || 0);
-  setOutRecipient(inRec.from || 0);
+  setOutRecipient(inRec.from || '');
   document.getElementById('main').scrollTop = 0;
 }
 
@@ -1570,7 +1569,7 @@ function rowHaystack(side, r) {
       repliesFor(r.id).map(function (x) { return x.regnum; }).join(' '), r.attachments]
       .map(function (v) { return String(v || '').toLowerCase(); }).join(' ');
   }
-  return [r.regnum, orgNameOf(r.org), orgNameOf(r.recipient), r.summary, empNameOf(r.signed), empNameOf(r.exec),
+  return [r.regnum, orgNameOf(r.org), r.recipient, r.summary, empNameOf(r.signed), empNameOf(r.exec),
     r.related ? regnumOfId('in', r.related) : '', r.attachments]
     .map(function (v) { return String(v || '').toLowerCase(); }).join(' ');
 }
@@ -1722,7 +1721,7 @@ function renderRegistry(side) {
       c[1].textContent = r.regnum || '';
       c[2].textContent = formatDate(r.date);
       c[3].textContent = orgNameOf(r.org);
-      c[4].textContent = orgNameOf(r.recipient);
+      c[4].textContent = r.recipient || '';
       c[5].textContent = r.summary || '';
       c[6].textContent = empNameOf(r.signed);
       c[7].textContent = empNameOf(r.exec);
@@ -1987,9 +1986,9 @@ function editableRowOut(r) {
   orgInput.value = localOrg ? orgNameOf(localOrg) : '';
   orgClear.classList.toggle('on', !!orgInput.value.trim());
 
-  var localRecipient = r.recipient || 0;
+  var localRecipient = r.recipient || '';
   var tdRecipient = document.createElement('td');
-  var recAc = buildAcCell('Фирма или фамилия…');
+  var recAc = buildAcCell('Фамилия…');
   tdRecipient.appendChild(recAc.wrap);
   frag.appendChild(tdRecipient);
   bindOrgPicker(recAc.input, recAc.drop, recAc.clearBtn,
@@ -1997,11 +1996,11 @@ function editableRowOut(r) {
     function () { return localRecipient; },
     function (v) {
       localRecipient = v;
-      recAc.input.value = v ? orgNameOf(v) : '';
-      recAc.clearBtn.classList.toggle('on', !!recAc.input.value.trim());
+      recAc.input.value = v || '';
+      recAc.clearBtn.classList.toggle('on', !!v);
     });
-  recAc.input.value = localRecipient ? orgNameOf(localRecipient) : '';
-  recAc.clearBtn.classList.toggle('on', !!recAc.input.value.trim());
+  recAc.input.value = localRecipient || '';
+  recAc.clearBtn.classList.toggle('on', !!localRecipient);
 
   var tdSummary = document.createElement('td');
   var inSummary = document.createElement('textarea');
@@ -2052,11 +2051,10 @@ function editableRowOut(r) {
       var rec = v ? findById('in', v) : null;
       relatedAc.input.value = rec ? (rec.regnum || ('#' + rec.id)) : '';
       relatedAc.clearBtn.classList.toggle('on', !!relatedAc.input.value.trim());
-      // Получатель = от кого пришло входящее (контакт из его организации),
-      // организация = организация входящего письма
-      localRecipient = rec && rec.from ? rec.from : 0;
-      recAc.input.value = localRecipient ? orgNameOf(localRecipient) : '';
-      recAc.clearBtn.classList.toggle('on', !!recAc.input.value.trim());
+      // Получатель = фамилия того, от кого пришло входящее; организация = его
+      localRecipient = rec ? (rec.from || '') : '';
+      recAc.input.value = localRecipient;
+      recAc.clearBtn.classList.toggle('on', !!localRecipient);
       localOrg = rec ? (rec.org || 0) : 0;
       orgInput.value = localOrg ? orgNameOf(localOrg) : '';
       orgClear.classList.toggle('on', !!orgInput.value.trim());
@@ -2127,32 +2125,32 @@ bindOrgAc(
     document.getElementById('fInOrgClear').classList.toggle('on', !!document.getElementById('fInOrgInput').value.trim());
     clearInvalid(document.getElementById('fInOrgInput'), document.getElementById('hintInOrg'));
     // Организация сменилась — её контакты другие, «Отправитель» сбрасывается
-    chosenInFrom = 0;
+    chosenInFrom = '';
     document.getElementById('fInFromInput').value = '';
     document.getElementById('fInFromClear').classList.remove('on');
   },
   null
 );
 
-// Установить «Получателя» исходящего (rowId организации или 0) — используется
+// Установить «Получателя» исходящего (фамилия текстом или '') — используется
 // и автокомплитом, и автозаполнением при выборе «В ответ»
 function setOutRecipient(v) {
   chosenOutRecipient = v;
-  document.getElementById('fOutRecipientInput').value = v ? orgNameOf(v) : '';
-  document.getElementById('fOutRecipientClear').classList.toggle('on', !!document.getElementById('fOutRecipientInput').value.trim());
+  document.getElementById('fOutRecipientInput').value = v || '';
+  document.getElementById('fOutRecipientClear').classList.toggle('on', !!v);
 }
 
 // Установить организацию исходящего: при смене получатель сбрасывается —
-// контакты другой организации (используется и автозаполнением «В ответ»)
+// фамилии другой организации (используется и автозаполнением «В ответ»)
 function setOutOrg(v) {
   chosenOutOrg = v;
   document.getElementById('fOutOrgInput').value = v ? orgNameOf(v) : '';
   document.getElementById('fOutOrgClear').classList.toggle('on', !!document.getElementById('fOutOrgInput').value.trim());
-  setOutRecipient(0);
+  setOutRecipient('');
 }
 
-// «Отправитель» (от кого пришло письмо) — ссылка на Organizations; список
-// фамилий фильтруется организацией письма
+// «Отправитель» (от кого пришло письмо) — фамилия из $Contacts организации
+// письма, хранится текстом (letter_from — Text)
 bindOrgPicker(
   document.getElementById('fInFromInput'),
   document.getElementById('fInFromDrop'),
@@ -2161,8 +2159,8 @@ bindOrgPicker(
   function () { return chosenInFrom; },
   function (v) {
     chosenInFrom = v;
-    document.getElementById('fInFromInput').value = v ? orgNameOf(v) : '';
-    document.getElementById('fInFromClear').classList.toggle('on', !!document.getElementById('fInFromInput').value.trim());
+    document.getElementById('fInFromInput').value = v || '';
+    document.getElementById('fInFromClear').classList.toggle('on', !!v);
   }
 );
 
@@ -2191,8 +2189,9 @@ bindOrgAc(
   null
 );
 
-// «Получатель» — ссылка на Organizations (та же таблица, что «Отправитель»
-// во входящих); при выборе «В ответ» заполняется сам
+// «Получатель» — фамилия из $Contacts организации (та же база фамилий, что
+// «Отправитель» во входящих); при выборе «В ответ» подставляется сам —
+// фамилия того, от кого письмо пришло
 bindOrgPicker(
   document.getElementById('fOutRecipientInput'),
   document.getElementById('fOutRecipientDrop'),
@@ -2252,10 +2251,10 @@ bindRelatedAc(
     var rec = v ? findById('in', v) : null;
     document.getElementById('fOutRelatedInput').value = rec ? (rec.regnum || ('#' + rec.id)) : '';
     document.getElementById('fOutRelatedClear').classList.toggle('on', !!document.getElementById('fOutRelatedInput').value.trim());
-    // Ответ уходит туда же, откуда пришло входящее: организация и получатель
-    // заполняются сами (от кого пришло — тому и ответ)
-    if (rec) { setOutOrg(rec.org || 0); setOutRecipient(rec.from || 0); }
-    else { setOutRecipient(0); }
+    // Ответ уходит туда же, откуда пришло входящее: организация и ФАМИЛИЯ
+    // отправителя входящего подставляются сами
+    if (rec) { setOutOrg(rec.org || 0); setOutRecipient(rec.from || ''); }
+    else { setOutRecipient(''); }
   }
 );
 
