@@ -123,7 +123,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
 .reg-table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
 .reg-table th{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--tx3);padding:5px 8px;text-align:center;background:var(--surf2);white-space:nowrap;position:sticky;top:77px;z-index:3}
 .reg-table th::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--brd)}
-.reg-table td{padding:6px 8px;border-bottom:1px solid var(--brd);vertical-align:top;text-align:center}
+.reg-table td{padding:6px 8px;border-bottom:1px solid var(--brd);vertical-align:middle;text-align:center;line-height:18px}
 .reg-table tr:last-child td{border-bottom:none}
 .reg-table tr:hover td{background:var(--surf2)}
 .reg-dn{font-family:var(--mono);font-size:11px;color:var(--acc);white-space:nowrap}
@@ -192,10 +192,9 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
     <div class="panel">
       <div class="ph"><span class="ph-title">Регистрация входящего письма</span></div>
       <div class="pb">
-        <!-- ВСЕ поля входящего — в ОДНОЙ строке (по ТЗ): рег.номер сжат (78px);
-             «Отправитель» (без надписи) вставлен между организацией и исх.номером,
-             по размеру ≈ «Кому» (оба 0.37fr) -->
-        <div class="form-row" style="grid-template-columns:78px 120px 0.67fr 0.37fr 0.5fr 120px 0.37fr 78px">
+        <!-- ВСЕ поля входящего — в ОДНОЙ строке (по ТЗ): организация и
+             отправитель фиксированной ширины, одинаковые с исходящими -->
+        <div class="form-row" style="grid-template-columns:78px 120px 300px 200px 1fr 120px 1fr 78px">
           <div class="form-group">
             <label class="form-label">Рег. номер</label>
             <input class="form-input formed-num" id="fInRegNum" readonly value="—">
@@ -313,11 +312,11 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
     <div class="panel">
       <div class="ph"><span class="ph-title">Регистрация исходящего письма</span></div>
       <div class="pb">
-        <!-- ВСЕ поля исходящего — в ОДНОЙ строке (по ТЗ): рег.номер сжат до 78px,
-             «в ответ» такой же ширины; получатель/исполнитель/кем подписан —
-             одной ширины (1fr); порядок: рег.номер, дата, организация,
-             получатель, исполнитель, кем подписан, в ответ -->
-        <div class="form-row" style="grid-template-columns:78px 120px 1.4fr 1fr 1fr 1fr 78px">
+        <!-- ВСЕ поля исходящего — в ОДНОЙ строке (по ТЗ): организация и
+             получатель той же ширины, что на входящих; исполнитель и
+             кем подписан одной ширины (1fr); порядок: рег.номер, дата,
+             организация, получатель, исполнитель, кем подписан, в ответ -->
+        <div class="form-row" style="grid-template-columns:78px 120px 300px 200px 1fr 1fr 78px">
           <div class="form-group">
             <label class="form-label">Рег. номер</label>
             <input class="form-input formed-num" id="fOutRegNum" readonly value="—">
@@ -439,7 +438,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.13.0</footer>
+<footer class="ver-footer">v0.14.0</footer>
 
 <script>
 'use strict';
@@ -1546,6 +1545,10 @@ function prefillOutReply(inRec) {
 
 function deleteRecord(side, r) {
   var actKey = SIDES[side].actKey;
+  if (!isLastOfYear(side, r)) {
+    window.alert('Удалять можно только последнюю запись года — удаление из середины собьёт счётчик номеров.');
+    return;
+  }
   if (!window.confirm('Удалить запись «' + (r.regnum || '#' + r.id) + '»?')) return;
   grist.docApi.applyUserActions([['DeleteRecord', state.actual[actKey], r.id]]).then(function () {
     var st = state[side];
@@ -1572,6 +1575,20 @@ function rowHaystack(side, r) {
     .map(function (v) { return String(v || '').toLowerCase(); }).join(' ');
 }
 
+// Удалять безопасно только последнюю запись за её год: номер назначает
+// триггер-формула («сколько строк года — плюс один»), удаление из середины
+// сдвинет номера последующих строк этого года и сломает счётчик
+function isLastOfYear(side, r) {
+  var y = dateToYear(r.date);
+  var records = state[side].records;
+  for (var i = 0; i < records.length; i++) {
+    var x = records[i];
+    if (x.id === r.id) continue;
+    if (dateToYear(x.date) === y && x.id > r.id) return false;
+  }
+  return true;
+}
+
 function buildActionsCell(side, r) {
   var td = document.createElement('td');
   td.className = 'reg-actions';
@@ -1582,8 +1599,14 @@ function buildActionsCell(side, r) {
     state[side].editId = r.id;
     renderRegistry(side);
   });
-  var delBtn = iconButton('cell-edit-btn cancel', trashSvg(), 'Удалить');
-  delBtn.addEventListener('click', function () { deleteRecord(side, r); });
+  var deletable = isLastOfYear(side, r);
+  var delBtn = iconButton('cell-edit-btn cancel', trashSvg(),
+    deletable ? 'Удалить' : 'Удалять можно только последнюю запись года — иначе собьётся счётчик номеров');
+  if (!deletable) {
+    delBtn.disabled = true;
+  } else {
+    delBtn.addEventListener('click', function () { deleteRecord(side, r); });
+  }
   wrap.appendChild(editBtn);
   wrap.appendChild(delBtn);
   td.appendChild(wrap);
