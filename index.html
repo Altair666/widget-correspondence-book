@@ -219,7 +219,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
           <div class="form-group">
             <label class="form-label">Отправитель</label>
             <div class="ac-wrap">
-              <input class="form-input" id="fInFromInput" placeholder="Фирма или фамилия…" autocomplete="off">
+              <input class="form-input" id="fInFromInput" placeholder="Фамилия…" autocomplete="off">
               <button type="button" class="ac-clear-btn" id="fInFromClear" title="Очистить">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
               </button>
@@ -341,7 +341,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
           <div class="form-group">
             <label class="form-label">Получатель</label>
             <div class="ac-wrap">
-              <input class="form-input" id="fOutRecipientInput" placeholder="Фирма или фамилия…" autocomplete="off">
+              <input class="form-input" id="fOutRecipientInput" placeholder="Фамилия…" autocomplete="off">
               <button type="button" class="ac-clear-btn" id="fOutRecipientClear" title="Очистить">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
               </button>
@@ -439,7 +439,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.12.0</footer>
+<footer class="ver-footer">v0.13.0</footer>
 
 <script>
 'use strict';
@@ -1066,25 +1066,16 @@ function bindEmployeeAc(input, drop, clearBtn, getEmp, setEmp) {
   refreshClear();
 }
 
-// Автокомплит для «Отправителя»/«Получателя»: список показывает и фирмы
-// ($Name), и фамилии контактов ($Contacts — каждая с её организацией).
-// Выбор любого пункта записывает Reference на строку Organizations.
-// getOrg/setOrg: rowId организации (или 0).
-function bindOrgPicker(input, drop, clearBtn, getOrg, setOrg) {
+// Автокомплит для «Отправителя»/«Получателя»: список — ТОЛЬКО фамилии из
+// $Contacts той организации, что выбрана в поле «Организация» (getFilterOrg).
+// Выбор фамилии записывает Reference на строку Organizations (rowId фирмы),
+// в поле отображается фирма. getValue — текущее значение поля.
+function bindOrgPicker(input, drop, clearBtn, getFilterOrg, getValue, setOrg) {
   function refreshClear() { clearBtn.classList.toggle('on', !!input.value.trim()); }
-  function poolEntries() {
-    var out = [];
-    Object.keys(state.orgsById).forEach(function (id) {
-      var o = state.orgsById[id];
-      out.push({ orgId: Number(id), label: o.name || ('#' + id) });
-      parseContacts(o.contacts).forEach(function (f) {
-        out.push({ orgId: Number(id), label: f + ' — ' + (o.name || '') });
-      });
-    });
-    return out;
-  }
   function renderDrop() {
     var q = input.value.trim().toLowerCase();
+    var orgId = getFilterOrg();
+    var org = state.orgsById[orgId];
     drop.innerHTML = '';
     if (!state.refsLoaded) {
       var loading = document.createElement('div');
@@ -1094,20 +1085,35 @@ function bindOrgPicker(input, drop, clearBtn, getOrg, setOrg) {
       drop.classList.add('on');
       return;
     }
-    var matches = poolEntries().filter(function (e) {
-      return !q || e.label.toLowerCase().indexOf(q) !== -1;
-    }).slice(0, 40);
-    if (!matches.length) { drop.classList.remove('on'); return; }
-    matches.forEach(function (e) {
+    if (!org) {
+      var hint = document.createElement('div');
+      hint.className = 'ac-item';
+      hint.textContent = 'Сначала выберите организацию';
+      drop.appendChild(hint);
+      drop.classList.add('on');
+      return;
+    }
+    var surnames = parseContacts(org.contacts).filter(function (f) {
+      return !q || f.toLowerCase().indexOf(q) !== -1;
+    });
+    if (!surnames.length) {
+      var empty = document.createElement('div');
+      empty.className = 'ac-item';
+      empty.textContent = q ? 'Фамилия не найдена' : 'В этой организации нет фамилий в Contacts';
+      drop.appendChild(empty);
+      drop.classList.add('on');
+      return;
+    }
+    surnames.slice(0, 40).forEach(function (f) {
       var item = document.createElement('div');
       item.className = 'ac-item';
       var name = document.createElement('span');
       name.className = 'ac-name';
-      name.textContent = e.label;
+      name.textContent = f;
       item.appendChild(name);
       item.addEventListener('mousedown', function (ev) {
         ev.preventDefault();
-        setOrg(e.orgId);
+        setOrg(orgId);
         drop.classList.remove('on');
         refreshClear();
       });
@@ -1116,9 +1122,9 @@ function bindOrgPicker(input, drop, clearBtn, getOrg, setOrg) {
     drop.classList.add('on');
   }
   input.addEventListener('input', function () {
-    // Ручной набор сбрасывает выбор, пока организация не выбрана из списка:
-    // в записи пишется настоящий Reference, а не произвольный текст
-    if (getOrg() && input.value.trim().toLowerCase() !== orgNameOf(getOrg()).toLowerCase()) setOrg(0);
+    // Ручной набор сбрасывает выбор, пока не выбрана фамилия из списка: в записи
+    // пишется настоящий Reference, а не произвольный текст
+    if (getValue() && input.value.trim().toLowerCase() !== orgNameOf(getValue()).toLowerCase()) setOrg(0);
     refreshClear();
     renderDrop();
   });
@@ -1964,6 +1970,7 @@ function editableRowOut(r) {
   tdRecipient.appendChild(recAc.wrap);
   frag.appendChild(tdRecipient);
   bindOrgPicker(recAc.input, recAc.drop, recAc.clearBtn,
+    function () { return localOrg; },
     function () { return localRecipient; },
     function (v) {
       localRecipient = v;
@@ -2121,12 +2128,13 @@ function setOutOrg(v) {
   setOutRecipient(0);
 }
 
-// «Отправитель» (от кого пришло письмо) — ссылка на Organizations; в списке
-// и фирмы ($Name), и фамилии из $Contacts
+// «Отправитель» (от кого пришло письмо) — ссылка на Organizations; список
+// фамилий фильтруется организацией письма
 bindOrgPicker(
   document.getElementById('fInFromInput'),
   document.getElementById('fInFromDrop'),
   document.getElementById('fInFromClear'),
+  function () { return chosenInOrg; },
   function () { return chosenInFrom; },
   function (v) {
     chosenInFrom = v;
@@ -2166,6 +2174,7 @@ bindOrgPicker(
   document.getElementById('fOutRecipientInput'),
   document.getElementById('fOutRecipientDrop'),
   document.getElementById('fOutRecipientClear'),
+  function () { return chosenOutOrg; },
   function () { return chosenOutRecipient; },
   function (v) { setOutRecipient(v); }
 );
