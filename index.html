@@ -64,6 +64,8 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
 .form-group{display:flex;flex-direction:column;gap:4px}
 .form-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--tx2)}
 .form-hint{font-size:10px;color:var(--tx3);min-height:14px}
+/* Пустая подсказка не должна оставлять пустой зазор под полем */
+.form-hint:empty{min-height:0}
 .form-hint.err{color:var(--red);font-weight:500}
 .form-input{height:32px;border:1px solid var(--brd);border-radius:var(--r);background:#f7f7f7;padding:0 9px;font-family:inherit;font-size:12px;color:var(--tx);outline:none;transition:border-color .15s,background .15s;width:100%}
 .form-input:focus{border-color:var(--acc);background:var(--surf)}
@@ -190,9 +192,9 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
     <div class="panel">
       <div class="ph"><span class="ph-title">Регистрация входящего письма</span></div>
       <div class="pb">
-        <!-- ВСЕ поля входящего — в ОДНОЙ строке (по ТЗ): организация и кому
-             сжаты (0.7fr / 0.5fr / 0.33fr), ответ — узкое поле ~5 символов -->
-        <div class="form-row" style="grid-template-columns:130px 120px 0.7fr 0.5fr 120px 0.33fr 58px">
+        <!-- ВСЕ поля входящего — в ОДНОЙ строке (по ТЗ): организация сжата
+             (0.67fr), ответ — узкое поле (~8 символов) -->
+        <div class="form-row" style="grid-template-columns:130px 120px 0.67fr 0.5fr 120px 0.33fr 78px">
           <div class="form-group">
             <label class="form-label">Рег. номер</label>
             <input class="form-input formed-num" id="fInRegNum" readonly value="—">
@@ -406,7 +408,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.05.0</footer>
+<footer class="ver-footer">v0.06.0</footer>
 
 <script>
 'use strict';
