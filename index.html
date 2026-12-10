@@ -219,7 +219,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
           <div class="form-group">
             <label class="form-label">Отправитель</label>
             <div class="ac-wrap">
-              <input class="form-input" id="fInFromInput" placeholder="Фамилия или поиск…" autocomplete="off">
+              <input class="form-input" id="fInFromInput" placeholder="Фирма или фамилия…" autocomplete="off">
               <button type="button" class="ac-clear-btn" id="fInFromClear" title="Очистить">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
               </button>
@@ -341,7 +341,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
           <div class="form-group">
             <label class="form-label">Получатель</label>
             <div class="ac-wrap">
-              <input class="form-input" id="fOutRecipientInput" placeholder="Фамилия или поиск…" autocomplete="off">
+              <input class="form-input" id="fOutRecipientInput" placeholder="Фирма или фамилия…" autocomplete="off">
               <button type="button" class="ac-clear-btn" id="fOutRecipientClear" title="Очистить">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
               </button>
@@ -439,7 +439,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.11.0</footer>
+<footer class="ver-footer">v0.12.0</footer>
 
 <script>
 'use strict';
@@ -452,7 +452,6 @@ var TBL = {
   INCOMING: 'incoming_letters',
   OUTGOING: 'outgoing_letters',
   ORGANIZATIONS: 'Organizations',
-  CONTACTS: 'Contacts', // строки-фамилии контактных лиц; Organizations.Contacts — RefList на них
   // Справочник сотрудников у пользователя называется Team (задано 10.12.2026)
   EMPLOYEES: 'Team'
 };
@@ -465,7 +464,7 @@ var COLS = {
     SENDER_NUM: 'SenderRefNumber',// Text — «Исходящий номер (у отправителя)»
     SENDER_DATE: 'senderrefdate', // Date — «Дата исходящего (у отправителя)», необязательное
     SUMMARY: 'Summary',           // Text — «Краткое содержание»
-    FROM: 'letter_from',          // Reference → Contacts — «Отправитель (от кого)» (столбец добавить в incoming_letters!)
+    FROM: 'letter_from',          // Reference → Organizations — «Отправитель (от кого)» (столбец добавить в incoming_letters!)
     TO: 'letter_to',              // Reference → Team — «Кому»
     REPLY_REQ: 'ReplyRequired',   // Bool — «Требуется ответ»
     ATT: 'attachments'            // Text — ссылка на файл на NAS (наполнит будущий FastAPI-модуль)
@@ -474,15 +473,14 @@ var COLS = {
     REGNUM: 'regnumber',          // ФОРМУЛА в Grist: год из date + счётчик + код FF. Виджет НЕ пишет
     DATE: 'Date',                 // Date — «Дата» (обязательное)
     ORG: 'Org',                   // Reference → Organizations
-    RECIPIENT: 'Recipient',       // Reference → Contacts — «Получатель» (конвертировать из Text!)
+    RECIPIENT: 'Recipient',       // Reference → Organizations — «Получатель» (конвертировать из Text!)
     SUMMARY: 'Summary',           // Text — «Краткое содержание»
     SIGNED: 'SignedBy',           // Reference → Employees — «Кем подписан»
     EXEC: 'Executor',             // Reference → Employees — «Исполнитель»
     RELATED: 'RelatedIncoming',   // Reference → incoming_letters — «Входящее письмо»
     ATT: 'attachments'            // Text — ссылка на файл на NAS (наполнит будущий FastAPI-модуль)
   },
-  ORG: { NAME: 'Name', CONTACTS: 'Contacts' }, // Contacts — RefList → Contacts (было: текст через запятую)
-  CONTACTS: { NAME: 'Name' },                  // таблица Contacts: строка = фамилия контактного лица
+  ORG: { NAME: 'Name', CONTACTS: 'Contacts' }, // Contacts — фамилии через запятую (подсказки в выборе отправителя/получателя)
   // Team: имя подтверждено пользователем ($name); ShortCode в Team пока не
   // подтверждён — если столбца нет, прогноз номера исходящего останется без FF
   EMP: { NAME: 'name', SHORT: 'ShortCode' }
@@ -496,7 +494,6 @@ var TABLE_CANDIDATES = {
   IN: [TBL.INCOMING],
   OUT: [TBL.OUTGOING],
   ORG: [TBL.ORGANIZATIONS],
-  CONT: [TBL.CONTACTS],
   EMP: [TBL.EMPLOYEES]
 };
 
@@ -549,11 +546,9 @@ function outRowSpec() {
 
 var state = {
   activeTab: 'in',
-  actual: { IN: null, OUT: null, ORG: null, CONT: null, EMP: null }, // фактические tableId после резолюции
-  orgsById: {},     // rowId -> {id, name, contacts: [rowId контактов] (RefList)}
-  contactsById: {}, // rowId Contacts -> {id, name}
-  contactOrgBy: {}, // rowId Contacts -> rowId организации (обратный индекс)
-  empsById: {},     // rowId -> {id, name, short}
+  actual: { IN: null, OUT: null, ORG: null, EMP: null }, // фактические tableId после резолюции
+  orgsById: {},   // rowId -> {id, name, contacts (строка фамилий через запятую)}
+  empsById: {},   // rowId -> {id, name, short}
   refsLoaded: false,
   inById: {},     // rowId incoming_letters -> запись (для ссылок «Входящее письмо» и индикатора)
   in: {
@@ -693,7 +688,6 @@ function resolveAndLoad() {
       IN: resolveOneTable('IN'),
       OUT: resolveOneTable('OUT'),
       ORG: resolveOneTable('ORG'),
-      CONT: resolveOneTable('CONT'),
       EMP: resolveOneTable('EMP')
     };
     return Promise.all([loadRefs(), loadRegistry('in'), loadRegistry('out')]);
@@ -705,32 +699,17 @@ function resolveAndLoad() {
 function loadRefs() {
   return Promise.all([
     grist.docApi.fetchTable(state.actual.ORG),
-    grist.docApi.fetchTable(state.actual.CONT),
     grist.docApi.fetchTable(state.actual.EMP)
   ]).then(function (tables) {
-    var orgTable = tables[0], contactTable = tables[1], empTable = tables[2];
+    var orgTable = tables[0], empTable = tables[1];
     var byId = {};
     if (orgTable) {
-      // contacts из RefList приходит как МАССИВ rowId контактов
+      // contacts — ТЕКСТ (фамилии через запятую), используется как подсказки
       rowsFromTable(orgTable, { name: COLS.ORG.NAME, contacts: COLS.ORG.CONTACTS }).forEach(function (r) {
-        byId[r.id] = { id: r.id, name: r.name || '', contacts: Array.isArray(r.contacts) ? r.contacts : [] };
+        byId[r.id] = { id: r.id, name: r.name || '', contacts: r.contacts || '' };
       });
     }
     state.orgsById = byId;
-    byId = {};
-    if (contactTable) {
-      rowsFromTable(contactTable, { name: COLS.CONTACTS.NAME }).forEach(function (r) {
-        byId[r.id] = { id: r.id, name: r.name || '' };
-      });
-    }
-    state.contactsById = byId;
-    var contactOrgBy = {};
-    Object.keys(state.orgsById).forEach(function (orgId) {
-      state.orgsById[orgId].contacts.forEach(function (cid) {
-        contactOrgBy[cid] = Number(orgId);
-      });
-    });
-    state.contactOrgBy = contactOrgBy;
     byId = {};
     if (empTable) {
       rowsFromTable(empTable, { name: COLS.EMP.NAME, short: COLS.EMP.SHORT }).forEach(function (r) {
@@ -957,19 +936,9 @@ function empNameOf(id) {
   var e = state.empsById[id];
   return e ? (e.name || '') : (id ? ('#' + id) : '');
 }
-function contactNameOf(id) {
-  var c = state.contactsById[id];
-  return c ? (c.name || '') : (id ? ('#' + id) : '');
-}
-function contactOrgOf(id) { return state.contactOrgBy[id] || 0; }
-// Контакты организации из её RefList Organizations.Contacts
-function contactsOfOrg(orgId) {
-  var o = state.orgsById[orgId];
-  var ids = (o && Array.isArray(o.contacts)) ? o.contacts : [];
-  return ids.map(function (cid) { return state.contactsById[cid]; }).filter(Boolean);
-}
-function allContacts() {
-  return Object.keys(state.contactsById).map(function (id) { return state.contactsById[id]; });
+// Фамилии контактных лиц: столбец Contacts Organizations — фамилии через запятую
+function parseContacts(s) {
+  return String(s || '').split(',').map(function (t) { return t.trim(); }).filter(Boolean);
 }
 
 // getOrg/setOrg работают с rowId организации (или 0). setOrg обязан сам
@@ -1097,42 +1066,48 @@ function bindEmployeeAc(input, drop, clearBtn, getEmp, setEmp) {
   refreshClear();
 }
 
-// Автокомплит контактных лиц (фамилии из Organizations.$Contacts — RefList на
-// таблицу Contacts). Если организация выбрана и в ней есть контакты — список
-// только её фамилий, иначе все контакты (с организацией в подписи).
-// getOrg/getContact/setContact: rowId организации / rowId контакта (или 0).
-function bindContactAc(input, drop, clearBtn, getOrg, getContact, setContact) {
+// Автокомплит для «Отправителя»/«Получателя»: список показывает и фирмы
+// ($Name), и фамилии контактов ($Contacts — каждая с её организацией).
+// Выбор любого пункта записывает Reference на строку Organizations.
+// getOrg/setOrg: rowId организации (или 0).
+function bindOrgPicker(input, drop, clearBtn, getOrg, setOrg) {
   function refreshClear() { clearBtn.classList.toggle('on', !!input.value.trim()); }
+  function poolEntries() {
+    var out = [];
+    Object.keys(state.orgsById).forEach(function (id) {
+      var o = state.orgsById[id];
+      out.push({ orgId: Number(id), label: o.name || ('#' + id) });
+      parseContacts(o.contacts).forEach(function (f) {
+        out.push({ orgId: Number(id), label: f + ' — ' + (o.name || '') });
+      });
+    });
+    return out;
+  }
   function renderDrop() {
     var q = input.value.trim().toLowerCase();
     drop.innerHTML = '';
     if (!state.refsLoaded) {
       var loading = document.createElement('div');
       loading.className = 'ac-item';
-      loading.textContent = 'Загрузка справочника контактов…';
+      loading.textContent = 'Загрузка справочника организаций…';
       drop.appendChild(loading);
       drop.classList.add('on');
       return;
     }
-    var orgId = getOrg();
-    var pool = (orgId && contactsOfOrg(orgId).length) ? contactsOfOrg(orgId) : allContacts();
-    var matches = pool.filter(function (c) {
-      if (!q) return true;
-      var orgName = orgNameOf(contactOrgOf(c.id));
-      return (c.name || '').toLowerCase().indexOf(q) !== -1 || orgName.toLowerCase().indexOf(q) !== -1;
+    var matches = poolEntries().filter(function (e) {
+      return !q || e.label.toLowerCase().indexOf(q) !== -1;
     }).slice(0, 40);
     if (!matches.length) { drop.classList.remove('on'); return; }
-    matches.forEach(function (c) {
+    matches.forEach(function (e) {
       var item = document.createElement('div');
       item.className = 'ac-item';
       var name = document.createElement('span');
       name.className = 'ac-name';
-      var orgName = orgNameOf(contactOrgOf(c.id));
-      name.textContent = (c.name || ('#' + c.id)) + (orgName ? ' — ' + orgName : '');
+      name.textContent = e.label;
       item.appendChild(name);
       item.addEventListener('mousedown', function (ev) {
         ev.preventDefault();
-        setContact(c.id);
+        setOrg(e.orgId);
         drop.classList.remove('on');
         refreshClear();
       });
@@ -1141,9 +1116,9 @@ function bindContactAc(input, drop, clearBtn, getOrg, getContact, setContact) {
     drop.classList.add('on');
   }
   input.addEventListener('input', function () {
-    // Ручной набор сбрасывает выбор, пока контакт не выбран из списка: в записи
-    // пишется настоящий Reference, а не произвольный текст
-    if (getContact() && input.value.trim().toLowerCase() !== contactNameOf(getContact()).toLowerCase()) setContact(0);
+    // Ручной набор сбрасывает выбор, пока организация не выбрана из списка:
+    // в записи пишется настоящий Reference, а не произвольный текст
+    if (getOrg() && input.value.trim().toLowerCase() !== orgNameOf(getOrg()).toLowerCase()) setOrg(0);
     refreshClear();
     renderDrop();
   });
@@ -1151,7 +1126,7 @@ function bindContactAc(input, drop, clearBtn, getOrg, getContact, setContact) {
   input.addEventListener('blur', function () { setTimeout(function () { drop.classList.remove('on'); }, 120); });
   clearBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
   clearBtn.addEventListener('click', function () {
-    setContact(0);
+    setOrg(0);
     input.value = '';
     refreshClear();
     drop.classList.remove('on');
@@ -1586,7 +1561,7 @@ function rowHaystack(side, r) {
       repliesFor(r.id).map(function (x) { return x.regnum; }).join(' '), r.attachments]
       .map(function (v) { return String(v || '').toLowerCase(); }).join(' ');
   }
-  return [r.regnum, orgNameOf(r.org), contactNameOf(r.recipient), r.summary, empNameOf(r.signed), empNameOf(r.exec),
+  return [r.regnum, orgNameOf(r.org), orgNameOf(r.recipient), r.summary, empNameOf(r.signed), empNameOf(r.exec),
     r.related ? regnumOfId('in', r.related) : '', r.attachments]
     .map(function (v) { return String(v || '').toLowerCase(); }).join(' ');
 }
@@ -1718,7 +1693,7 @@ function renderRegistry(side) {
       c[1].textContent = r.regnum || '';
       c[2].textContent = formatDate(r.date);
       c[3].textContent = orgNameOf(r.org);
-      c[4].textContent = contactNameOf(r.recipient);
+      c[4].textContent = orgNameOf(r.recipient);
       c[5].textContent = r.summary || '';
       c[6].textContent = empNameOf(r.signed);
       c[7].textContent = empNameOf(r.exec);
@@ -1985,18 +1960,17 @@ function editableRowOut(r) {
 
   var localRecipient = r.recipient || 0;
   var tdRecipient = document.createElement('td');
-  var recAc = buildAcCell('Фамилия…');
+  var recAc = buildAcCell('Фирма или фамилия…');
   tdRecipient.appendChild(recAc.wrap);
   frag.appendChild(tdRecipient);
-  bindContactAc(recAc.input, recAc.drop, recAc.clearBtn,
-    function () { return localOrg; },
+  bindOrgPicker(recAc.input, recAc.drop, recAc.clearBtn,
     function () { return localRecipient; },
     function (v) {
       localRecipient = v;
-      recAc.input.value = v ? contactNameOf(v) : '';
+      recAc.input.value = v ? orgNameOf(v) : '';
       recAc.clearBtn.classList.toggle('on', !!recAc.input.value.trim());
     });
-  recAc.input.value = localRecipient ? contactNameOf(localRecipient) : '';
+  recAc.input.value = localRecipient ? orgNameOf(localRecipient) : '';
   recAc.clearBtn.classList.toggle('on', !!recAc.input.value.trim());
 
   var tdSummary = document.createElement('td');
@@ -2051,7 +2025,7 @@ function editableRowOut(r) {
       // Получатель = от кого пришло входящее (контакт из его организации),
       // организация = организация входящего письма
       localRecipient = rec && rec.from ? rec.from : 0;
-      recAc.input.value = localRecipient ? contactNameOf(localRecipient) : '';
+      recAc.input.value = localRecipient ? orgNameOf(localRecipient) : '';
       recAc.clearBtn.classList.toggle('on', !!recAc.input.value.trim());
       localOrg = rec ? (rec.org || 0) : 0;
       orgInput.value = localOrg ? orgNameOf(localOrg) : '';
@@ -2130,11 +2104,11 @@ bindOrgAc(
   null
 );
 
-// Установить «Получателя» исходящего (rowId контакта из Contacts или 0) —
-// используется и автокомплитом, и автозаполнением при выборе «В ответ»
+// Установить «Получателя» исходящего (rowId организации или 0) — используется
+// и автокомплитом, и автозаполнением при выборе «В ответ»
 function setOutRecipient(v) {
   chosenOutRecipient = v;
-  document.getElementById('fOutRecipientInput').value = v ? contactNameOf(v) : '';
+  document.getElementById('fOutRecipientInput').value = v ? orgNameOf(v) : '';
   document.getElementById('fOutRecipientClear').classList.toggle('on', !!document.getElementById('fOutRecipientInput').value.trim());
 }
 
@@ -2147,16 +2121,16 @@ function setOutOrg(v) {
   setOutRecipient(0);
 }
 
-// «Отправитель» (от кого пришло письмо) — контакт из Organizations.$Contacts
-bindContactAc(
+// «Отправитель» (от кого пришло письмо) — ссылка на Organizations; в списке
+// и фирмы ($Name), и фамилии из $Contacts
+bindOrgPicker(
   document.getElementById('fInFromInput'),
   document.getElementById('fInFromDrop'),
   document.getElementById('fInFromClear'),
-  function () { return chosenInOrg; },
   function () { return chosenInFrom; },
   function (v) {
     chosenInFrom = v;
-    document.getElementById('fInFromInput').value = v ? contactNameOf(v) : '';
+    document.getElementById('fInFromInput').value = v ? orgNameOf(v) : '';
     document.getElementById('fInFromClear').classList.toggle('on', !!document.getElementById('fInFromInput').value.trim());
   }
 );
@@ -2186,13 +2160,12 @@ bindOrgAc(
   null
 );
 
-// «Получатель» — контакт из Organizations.$Contacts (та же таблица Contacts,
-// что и «Отправитель» во входящих); при выборе «В ответ» заполняется сам
-bindContactAc(
+// «Получатель» — ссылка на Organizations (та же таблица, что «Отправитель»
+// во входящих); при выборе «В ответ» заполняется сам
+bindOrgPicker(
   document.getElementById('fOutRecipientInput'),
   document.getElementById('fOutRecipientDrop'),
   document.getElementById('fOutRecipientClear'),
-  function () { return chosenOutOrg; },
   function () { return chosenOutRecipient; },
   function (v) { setOutRecipient(v); }
 );
