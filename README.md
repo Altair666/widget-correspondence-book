@@ -44,9 +44,11 @@ API — из эталонного `widget-inventory-book`; вкладки-«ли
   и «в ответ» убраны;
 - `0.09.0` — справочник сотрудников переименован в **Team** (столбец
   `name`); во входящих между «Организацией» и «Исходящим номером»
-  добавлено поле **«Отправитель»** (без надписи, размер ≈ «Кому») —
-  автокомплит по Team, пишется в новый столбец `letter_from`
-  (Reference → Team; столбец должен быть добавлен в incoming_letters).
+  добавлено поле **«Отправитель»**;
+- `0.10.0` — «Отправитель» (подписан как остальные) и «Получатель» —
+  ссылки на **Organizations** (получатель конвертировать из Text);
+  при выборе «В ответ» получатель заполняется автоматически — от кого
+  пришло входящее, тому уходит ответ.
 
 ## Схема таблиц Grist
 
@@ -67,21 +69,23 @@ API — из эталонного `widget-inventory-book`; вкладки-«ли
 Формула `regnumber` (тип столбца — Формула):
 
 ```python
-import re
 year = $Date.strftime("%y") if $Date else ""
-nums = []
-for r in incoming_letters.all:
-    if r.id == $id or not r.regnumber:
-        continue
-    m = re.match(r"^%s-(\d+)" % year, str(r.regnumber))
-    if m:
-        nums.append(int(m.group(1)))
-return "%s-%s" % (year, str(max(nums or [0]) + 1).zfill(3))
+prev = len([r for r in Incoming_letters.all
+            if r.Date and r.Date.strftime("%y") == year and r.id < $id])
+return "%s-%s" % (year, str(prev + 1).zfill(3))
 ```
 
-Порядок отработки не важен — формула пересчитывается при изменениях. Если
-потребуется другая политика счётчика, правьте формулу в Grist, виджет её не
-дублирует (в форме показывается лишь приблизительный прогноз «максимум + 1»).
+Нумерация **сквозная по порядку добавления** в пределах года («сколько уже
+строк этого года — плюс один»), формула живая: пересчитывается сразу при
+любом изменении (смена даты переносит письмо в другой год, удаление строки
+сдвигает номера следующих; после удаления всех строк счёт стартует с `001`).
+Вариант «max из имеющихся номеров + 1» живой формулой невозможен — она
+читала бы саму себя на соседних строках, Grist даёт `CircularRefError`
+(проверено 10.12.2026 на grist-local). Если нужна политика «номер не
+переиспользуется», это делается триггер-формулой (галочка-формула снята,
+та же логика с max+1) — номер считается один раз при добавлении и хранится
+данными. Виджет формулу не дублирует (в форме показывается лишь
+приблизительный прогноз «максимум + 1»).
 
 ### outgoing_letters — исходящие письма
 
@@ -97,20 +101,14 @@ return "%s-%s" % (year, str(max(nums or [0]) + 1).zfill(3))
 | `RelatedIncoming` | Reference → incoming_letters | Входящее письмо | необязательно; display-столбец → `regnumber` |
 | `attachments` | Text | Вложение | ссылка на файл на NAS |
 
-Формула `regnumber` — та же, но по `outgoing_letters.all` и с кодом:
+Формула `regnumber` — та же, но по `Outgoing_letters.all` и с кодом:
 
 ```python
-import re
 year = $Date.strftime("%y") if $Date else ""
 ff = ($Executor.ShortCode or "").strip() if $Executor else ""
-nums = []
-for r in outgoing_letters.all:
-    if r.id == $id or not r.regnumber:
-        continue
-    m = re.match(r"^%s-(\d+)" % year, str(r.regnumber))
-    if m:
-        nums.append(int(m.group(1)))
-return "%s-%s%s" % (year, str(max(nums or [0]) + 1).zfill(3), ff)
+prev = len([r for r in Outgoing_letters.all
+            if r.Date and r.Date.strftime("%y") == year and r.id < $id])
+return "%s-%s%s" % (year, str(prev + 1).zfill(3), ff)
 ```
 
 ### Organizations и Employees — справочники
