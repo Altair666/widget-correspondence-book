@@ -255,7 +255,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
              отправитель фиксированной ширины, одинаковые с исходящими -->
         <div class="form-row" style="grid-template-columns:78px 120px 300px 200px 1fr 120px 1fr 78px">
           <div class="form-group">
-            <label class="form-label">Рег. номер</label>
+            <label class="form-label">Рег. №</label>
             <input class="form-input formed-num" id="fInRegNum" readonly value="—">
           </div>
           <div class="form-group">
@@ -384,7 +384,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
              организация, получатель, исполнитель, кем подписан, в ответ -->
         <div class="form-row" style="grid-template-columns:78px 120px 300px 200px 1fr 1fr 78px">
           <div class="form-group">
-            <label class="form-label">Рег. номер</label>
+            <label class="form-label">Рег. №</label>
             <input class="form-input formed-num" id="fOutRegNum" readonly value="—">
           </div>
           <div class="form-group">
@@ -522,7 +522,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.21.01</footer>
+<footer class="ver-footer">v0.22.0</footer>
 
 <script>
 'use strict';
@@ -1825,7 +1825,7 @@ function buildRelatedCell(r) {
 var REG_COLS = {
   in: [
     {label: downloadSvg(), cls: 'reg-dl-head', title: 'Скачать вложение'},
-    {label: 'Рег. номер', sort: 'regnum'},
+    {label: 'Рег. №', sort: 'regnum'},
     {label: 'Дата'},
     {label: 'Организация (контрагент)', sort: 'org'},
     {label: 'Исх. номер'},
@@ -1838,7 +1838,7 @@ var REG_COLS = {
   ],
   out: [
     {label: downloadSvg(), cls: 'reg-dl-head', title: 'Скачать вложение'},
-    {label: 'Рег. номер', sort: 'regnum'},
+    {label: 'Рег. №', sort: 'regnum'},
     {label: 'Дата'},
     {label: 'Организация', sort: 'org'},
     {label: 'Получатель', sort: 'recipient'},
@@ -1851,8 +1851,8 @@ var REG_COLS = {
   ]
 };
 var REG_COLGROUP = {
-  in: '<col style="width:30px"><col style="width:7%"><col style="width:7%"><col style="width:16%"><col style="width:9.9%"><col style="width:8%"><col style="width:28.43%"><col style="width:8.16%"><col style="width:7.6%"><col style="width:2.5%"><col style="width:4.41%">',
-  out: '<col style="width:30px"><col style="width:7%"><col style="width:7%"><col style="width:13%"><col style="width:9%"><col style="width:28.49%"><col style="width:10%"><col style="width:10%"><col style="width:7.6%"><col style="width:2.5%"><col style="width:4.41%">'
+  in: '<col style="width:30px"><col style="width:6.65%"><col style="width:7%"><col style="width:16%"><col style="width:10.89%"><col style="width:8%"><col style="width:28.17%"><col style="width:8.16%"><col style="width:7.22%"><col style="width:2.5%"><col style="width:4.41%">',
+  out: '<col style="width:30px"><col style="width:6.65%"><col style="width:7%"><col style="width:13%"><col style="width:8.16%"><col style="width:33.74%"><col style="width:8.16%"><col style="width:8.16%"><col style="width:7.22%"><col style="width:2.5%"><col style="width:4.41%">'
 };
 
 function sortIconHtml(dir) {
