@@ -154,10 +154,9 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
 .pin-x{border:none;background:none;color:inherit;cursor:pointer;font-size:13px;line-height:1;padding:0 0 0 2px;font-family:inherit}
 
 /* Кнопка сортировки в заголовке (как в decimal number) */
-.reg-sort-btn{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border:none;border-radius:3px;background:transparent;color:var(--tx3);cursor:pointer;padding:0;flex-shrink:0;transition:all .1s}
-.reg-sort-btn:hover{background:var(--grn-bg);color:var(--grn)}
-.reg-table th.sorted{color:var(--grn)}
-.reg-table th.sorted::after{background:var(--grn)}
+.reg-sort-btn{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border:none;border-radius:3px;background:transparent;color:var(--tx3);cursor:pointer;padding:0;flex-shrink:0;opacity:.45;transition:all .1s}
+.reg-sort-btn.on{opacity:1;color:var(--grn)}
+.reg-sort-btn:hover{background:var(--grn-bg);color:var(--grn);opacity:1}
 /* Подсветка всей строки по статусу «Ответ»: слабо зелёная / слабо красная */
 .reg-table tr.ans-green td{background:var(--grn-bg)}
 .reg-table tr.ans-red td{background:var(--red-bg)}
@@ -519,7 +518,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.19.0</footer>
+<footer class="ver-footer">v0.20.0</footer>
 
 <script>
 'use strict';
@@ -565,9 +564,9 @@ var COLS = {
     ATT: 'attachments'            // Text — ссылка на файл на NAS (наполнит будущий FastAPI-модуль)
   },
   ORG: { NAME: 'Name', CONTACTS: 'Contacts' }, // Contacts — фамилии через запятую (подсказки в выборе отправителя/получателя)
-  // Team: имя подтверждено пользователем ($name); ShortCode в Team пока не
-  // подтверждён — если столбца нет, прогноз номера исходящего останется без FF
-  EMP: { NAME: 'name', SHORT: 'ShortCode' }
+  // Team: имя подтверждено пользователем ($name); Initials — столбец-формула
+  // с краткими именами (аватар «Создан»); ShortCode в Team отсутствует
+  EMP: { NAME: 'name', SHORT: 'ShortCode', EMAIL: 'email', INITIALS: 'Initials' }
 };
 
 // Кандидаты имён таблиц: Grist tableId регистрозависим, а пользователи часто
@@ -797,8 +796,8 @@ function loadRefs() {
     state.orgsById = byId;
     byId = {};
     if (empTable) {
-      rowsFromTable(empTable, { name: COLS.EMP.NAME, short: COLS.EMP.SHORT }).forEach(function (r) {
-        byId[r.id] = { id: r.id, name: r.name || '', short: r.short || '' };
+      rowsFromTable(empTable, { name: COLS.EMP.NAME, short: COLS.EMP.SHORT, email: COLS.EMP.EMAIL, initials: COLS.EMP.INITIALS }).forEach(function (r) {
+        byId[r.id] = { id: r.id, name: r.name || '', short: r.short || '', email: r.email || '', initials: r.initials || '' };
       });
     }
     state.empsById = byId;
@@ -1020,7 +1019,25 @@ function orgNameOf(id) {
 }
 function empNameOf(id) {
   var e = state.empsById[id];
-  return e ? (e.name || '') : (id ? ('#' + id) : '');
+  return e ? empDisplay(e.name) : (id ? ('#' + id) : '');
+}
+
+// Сотрудник по email (created_by хранит user.Email из триггера)
+function empByEmail(email) {
+  var ids = Object.keys(state.empsById);
+  var norm = String(email || '').trim().toLowerCase();
+  for (var i = 0; i < ids.length; i++) {
+    if (String(state.empsById[ids[i]].email || '').trim().toLowerCase() === norm) return state.empsById[ids[i]];
+  }
+  return null;
+}
+
+// Сокращённое имя-отчество: «О.В. Смирнова (Смирнова Ольга Викторовна)»
+function empDisplay(full) {
+  var parts = String(full || '').trim().split(/\s+/);
+  if (parts.length >= 3) return parts[1].charAt(0) + '.' + parts[2].charAt(0) + '. ' + parts[0] + ' (' + full + ')';
+  if (parts.length === 2) return parts[1].charAt(0) + '. ' + parts[0];
+  return full;
 }
 // Фамилии контактных лиц: столбец Contacts Organizations — фамилии через запятую
 function parseContacts(s) {
@@ -1107,7 +1124,8 @@ function bindEmployeeAc(input, drop, clearBtn, getEmp, setEmp) {
     var matches = [];
     Object.keys(state.empsById).forEach(function (id) {
       var e = state.empsById[id];
-      var hay = ((e.name || '') + ' ' + (e.short || '')).toLowerCase();
+      var disp = empDisplay(e.name);
+      var hay = (disp + ' ' + (e.name || '') + ' ' + (e.short || '')).toLowerCase();
       if (!q || hay.indexOf(q) !== -1) matches.push(e);
     });
     matches = matches.slice(0, 40);
@@ -1120,7 +1138,7 @@ function bindEmployeeAc(input, drop, clearBtn, getEmp, setEmp) {
       code.textContent = e.short || '';
       var name = document.createElement('span');
       name.className = 'ac-name';
-      name.textContent = e.name || ('#' + e.id);
+      name.textContent = empDisplay(e.name) || ('#' + e.id);
       item.appendChild(code);
       item.appendChild(name);
       item.addEventListener('mousedown', function (ev) {
@@ -1704,11 +1722,14 @@ function buildActionsCellContent(side, r) {
 function buildAuthorAvatar(r) {
   var author = r.createdBy || '';
   var dateStr = r.createdAt ? formatDate(r.createdAt) : '';
+  // Инициалы — из столбца Initials таблицы Team (находим сотрудника по email)
+  var emp = empByEmail(author);
+  var initials = emp && emp.initials ? emp.initials : avatarInitials(author);
   var div = document.createElement('div');
   div.className = 'avatar';
-  div.setAttribute('data-tooltip', author ? (author + (dateStr ? '\n' + dateStr : '')) : '?');
-  div.style.background = author ? avatarColor(author) : 'var(--brd2)';
-  div.textContent = avatarInitials(author);
+  div.setAttribute('data-tooltip', (emp && emp.name ? emp.name : author || '?') + (dateStr ? '\n' + dateStr : ''));
+  div.style.background = avatarColor(emp && emp.name ? emp.name : author || '?');
+  div.textContent = initials;
   return div;
 }
 
@@ -1765,11 +1786,11 @@ var REG_COLS = {
     {label: 'Организация (контрагент)', sort: 'org'},
     {label: 'Исх. номер'},
     {label: 'Дата исх.'},
-    {label: 'Краткое содержание', left: true},
+    {label: 'Краткое содержание'},
     {label: 'Кому', sort: 'to'},
     {label: 'Ответ', sort: 'answer'},
     {label: ''},
-    {label: 'Создан'}
+    {label: 'Созд.'}
   ],
   out: [
     {label: downloadSvg(), cls: 'reg-dl-head', title: 'Скачать вложение'},
@@ -1782,7 +1803,7 @@ var REG_COLS = {
     {label: 'Исполнитель', sort: 'exec'},
     {label: 'Вх. письмо'},
     {label: ''},
-    {label: 'Создан'}
+    {label: 'Созд.'}
   ]
 };
 var REG_COLGROUP = {
