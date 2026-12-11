@@ -123,7 +123,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
 .reg-table{width:100%;border-collapse:separate;border-spacing:0;font-size:12px;table-layout:fixed}
 .reg-table th{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--tx3);padding:5px 8px;text-align:center;background:var(--surf2);white-space:nowrap;position:sticky;top:77px;z-index:3}
 .reg-table th::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--brd)}
-.reg-table td{padding:6px 8px;border-bottom:1px solid var(--brd);border-right:1px solid var(--brd2);vertical-align:middle;text-align:center;line-height:18px}
+.reg-table td{padding:6px 8px;border-bottom:1px solid var(--brd);vertical-align:middle;text-align:center;line-height:18px}
 .reg-table tr:last-child td{border-bottom:none}
 .reg-table tr:hover td{background:var(--surf2)}
 .reg-dn{font-family:var(--mono);font-size:11px;color:var(--acc);white-space:nowrap}
@@ -213,8 +213,9 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   pointer-events:none;
 }
 
-.reg-actions{white-space:nowrap;text-align:center}
-.reg-actions-wrap{display:flex;justify-content:flex-end;align-items:center;gap:4px}
+.reg-table td.reg-actions{white-space:nowrap;text-align:center;padding:2px;vertical-align:middle}
+.reg-actions-wrap{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px}
+.reg-actions .cell-edit-btn{max-width:100%}
 .cell-edit-btn{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:1px solid transparent;border-radius:4pt;background:transparent;color:#E07B1F;cursor:pointer;flex-shrink:0;transition:all .1s;padding:0}
 .cell-edit-btn:hover{background:#FFF4E6;color:#C5651A;border-color:#F5D4A0}
 .cell-edit-btn.save{color:var(--grn)}
@@ -522,7 +523,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.22.0</footer>
+<footer class="ver-footer">v0.23.0</footer>
 
 <script>
 'use strict';
