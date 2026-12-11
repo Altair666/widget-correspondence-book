@@ -168,7 +168,11 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
 .modal-box{background:var(--surf);border:1px solid var(--brd);border-radius:6px;box-shadow:0 12px 32px rgba(0,0,0,.22);padding:16px;width:min(360px,calc(100% - 40px))}
 .modal-title{font-size:12px;font-weight:600;color:var(--tx);margin-bottom:8px}
 .modal-text{font-family:var(--mono);font-size:12px;color:var(--tx2);word-break:break-word;margin-bottom:14px}
-.modal-actions{display:flex;justify-content:flex-end;gap:8px}
+.modal-btns{display:flex;gap:8px;justify-content:flex-end}
+.modal-btn{font-family:inherit;font-size:12px;font-weight:500;border-radius:var(--r);padding:7px 14px;cursor:pointer;border:1px solid var(--brd);background:var(--surf2);color:var(--tx);transition:background .1s}
+.modal-btn.cancel:hover{background:var(--surf3)}
+.modal-btn.danger{background:var(--red);border-color:var(--red);color:#fff}
+.modal-btn.danger:hover{opacity:.9}
 
 /* Кнопка «Удалить последний» (как в decimal number) */
 .btn-del-last{display:flex;align-items:center;justify-content:center;gap:6px;background:transparent;color:var(--red);border:1px solid var(--red-brd);border-radius:var(--r);padding:9px 14px;font-family:inherit;font-size:12px;font-weight:500;cursor:pointer;transition:background .15s,opacity .15s;white-space:nowrap;flex-shrink:0}
@@ -503,13 +507,13 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
 </main>
 </div>
 
-<div id="modalOverlay" class="modal-overlay" hidden>
+<div class="modal-overlay" id="modalOverlay" style="display:none">
   <div class="modal-box">
     <div class="modal-title" id="modalTitle"></div>
     <div class="modal-text" id="modalText"></div>
-    <div class="modal-actions">
-      <button class="btn-secondary" id="modalCancel">Отмена</button>
-      <button class="btn-primary" id="modalOk">Удалить</button>
+    <div class="modal-btns">
+      <button class="modal-btn cancel" id="modalCancel">Отмена</button>
+      <button class="modal-btn danger" id="modalOk">Удалить</button>
     </div>
   </div>
 </div>
@@ -518,7 +522,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.21.0</footer>
+<footer class="ver-footer">v0.20.02</footer>
 
 <script>
 'use strict';
@@ -1832,15 +1836,22 @@ function sortIconHtml(dir) {
   return '<svg width="10" height="12" viewBox="0 0 10 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 1v10M1 7l4 4 4-4"/></svg>';
 }
 
-// Встроенное окно подтверждения (как в decimal number), вместо браузерного confirm
+// Встроенное окно подтверждения (1-в-1 как в decimal number): стиль display,
+// кнопки «Отмена» / красная «Удалить»
+var modalCb = null;
 function showConfirm(title, text, onOk) {
   document.getElementById('modalTitle').textContent = title;
   document.getElementById('modalText').textContent = text;
-  var ov = document.getElementById('modalOverlay');
-  ov.hidden = false;
-  document.getElementById('modalCancel').onclick = function () { ov.hidden = true; };
-  document.getElementById('modalOk').onclick = function () { ov.hidden = true; onOk(); };
+  modalCb = onOk;
+  document.getElementById('modalOverlay').style.display = 'flex';
 }
+function closeModal(ok) {
+  document.getElementById('modalOverlay').style.display = 'none';
+  var cb = modalCb; modalCb = null;
+  if (ok && cb) cb();
+}
+document.getElementById('modalCancel').addEventListener('click', function () { closeModal(false); });
+document.getElementById('modalOk').addEventListener('click', function () { closeModal(true); });
 
 // Заголовок реестра: колонки + кнопки сортировки (цикл: возрастание → убывание → выключена)
 function buildTheadHtml(side) {
