@@ -134,9 +134,9 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
 .reg-reply{white-space:nowrap}
 .reg-reply-wrap{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap}
 .reply-link{font-family:var(--mono);font-size:11px;color:var(--acc);cursor:pointer;text-decoration:underline;white-space:nowrap}
-.reg-answer{background:var(--grn)}
-.reg-answer.wait{background:var(--red)}
-.reg-answer .reply-link{color:#fff}
+.reg-answer{font-weight:600;color:var(--tx2)}
+.reg-answer .reply-link{color:var(--acc)}
+.ans-red .reg-answer{color:var(--red)}
 .reg-dl-wrap{display:flex;align-items:center;justify-content:center;width:100%;gap:2px}
 .reg-dl-head{color:var(--red)}
 .dl-btn{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:1px solid transparent;border-radius:4pt;background:transparent;color:var(--red);cursor:pointer;flex-shrink:0;transition:all .1s;padding:0}
@@ -158,9 +158,11 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
 .reg-sort-btn:hover{background:var(--grn-bg);color:var(--grn)}
 .reg-table th.sorted{color:var(--grn)}
 .reg-table th.sorted::after{background:var(--grn)}
-/* Ячейка «Ответ» при наведении на строку не теряет заливку */
-.reg-table tr:hover td.reg-answer{background:var(--grn)}
-.reg-table tr:hover td.reg-answer.wait{background:var(--red)}
+/* Подсветка всей строки по статусу «Ответ»: слабо зелёная / слабо красная */
+.reg-table tr.ans-green td{background:var(--grn-bg)}
+.reg-table tr.ans-red td{background:var(--red-bg)}
+.reg-table tr.ans-green:hover td{background:var(--grn-bg)}
+.reg-table tr.ans-red:hover td{background:var(--red-bg)}
 
 /* Модальное подтверждение удаления (как в decimal number) */
 .modal-overlay{position:fixed;inset:0;background:rgba(24,23,15,.35);z-index:500;display:flex;align-items:center;justify-content:center}
@@ -208,7 +210,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   pointer-events:none;
 }
 
-.reg-actions{white-space:nowrap;width:48px;text-align:right}
+.reg-actions{white-space:nowrap;text-align:center}
 .reg-actions-wrap{display:flex;justify-content:flex-end;align-items:center;gap:4px}
 .cell-edit-btn{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:1px solid transparent;border-radius:4pt;background:transparent;color:#E07B1F;cursor:pointer;flex-shrink:0;transition:all .1s;padding:0}
 .cell-edit-btn:hover{background:#FFF4E6;color:#C5651A;border-color:#F5D4A0}
@@ -517,7 +519,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.18.0</footer>
+<footer class="ver-footer">v0.19.0</footer>
 
 <script>
 'use strict';
@@ -1698,17 +1700,23 @@ function buildActionsCellContent(side, r) {
 }
 
 // Ячейка «Создан»: кто добавил и когда — аватар с инициалами (как в decimal number)
-function buildAuthorCell(r) {
-  var td = document.createElement('td');
-  td.className = 'reg-author';
-  var author = r.created_by || '';
-  var dateStr = r.created_at ? formatDate(r.created_at) : '';
+// Ячейка «Создан»: аватар с инициалами добавившего (дата — в тултипе)
+function buildAuthorAvatar(r) {
+  var author = r.createdBy || '';
+  var dateStr = r.createdAt ? formatDate(r.createdAt) : '';
   var div = document.createElement('div');
   div.className = 'avatar';
   div.setAttribute('data-tooltip', author ? (author + (dateStr ? '\n' + dateStr : '')) : '?');
   div.style.background = author ? avatarColor(author) : 'var(--brd2)';
   div.textContent = avatarInitials(author);
-  td.appendChild(div);
+  return div;
+}
+
+// Ячейка «Создан»: аватар с инициалами добавившего (дата — в тултипе)
+function buildAuthorCell(r) {
+  var td = document.createElement('td');
+  td.className = 'reg-author';
+  td.appendChild(buildAuthorAvatar(r));
   return td;
 }
 
@@ -1778,14 +1786,14 @@ var REG_COLS = {
   ]
 };
 var REG_COLGROUP = {
-  in: '<col style="width:30px"><col style="width:7%"><col style="width:7%"><col style="width:12%"><col style="width:8%"><col style="width:8%"><col style="width:25%"><col style="width:8%"><col style="width:13%"><col style="width:5%"><col style="width:6%">',
-  out: '<col style="width:30px"><col style="width:7%"><col style="width:7%"><col style="width:12%"><col style="width:9%"><col style="width:25%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:5%"><col style="width:6%">'
+  in: '<col style="width:30px"><col style="width:7%"><col style="width:7%"><col style="width:16%"><col style="width:9%"><col style="width:8%"><col style="width:29%"><col style="width:8%"><col style="width:8%"><col style="width:2.5%"><col style="width:5.7%">',
+  out: '<col style="width:30px"><col style="width:7%"><col style="width:7%"><col style="width:13%"><col style="width:9%"><col style="width:27%"><col style="width:10%"><col style="width:10%"><col style="width:9%"><col style="width:2.5%"><col style="width:5.7%">'
 };
 
 function sortIconHtml(dir) {
-  if (dir === 'asc') return '<svg width="10" height="12" viewBox="0 0 10 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1.5 5 5 1.5 8.5 5"/></svg>';
-  if (dir === 'desc') return '<svg width="10" height="12" viewBox="0 0 10 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1.5 7 5 10.5 8.5 7"/></svg>';
-  return '<svg width="10" height="12" viewBox="0 0 10 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.5 4.5 5 1l3.5 3.5"/><path d="M1.5 7.5 5 11l3.5-3.5"/></svg>';
+  // Иконки как в decimal number: линия + шеврон (вверх/вниз)
+  if (dir === 'asc') return '<svg width="10" height="12" viewBox="0 0 10 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 11V1M1 5l4-4 4 4"/></svg>';
+  return '<svg width="10" height="12" viewBox="0 0 10 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 1v10M1 7l4 4 4-4"/></svg>';
 }
 
 // Встроенное окно подтверждения (как в decimal number), вместо браузерного confirm
@@ -1809,22 +1817,22 @@ function buildTheadHtml(side) {
     var label = c.label;
     if (c.sort) {
       var active = s && s.col === c.sort;
-      var dirTitle = !active ? 'Сортировка: по возрастанию'
-        : (s.dir === 'asc' ? 'Сортировка: по возрастанию (переключить на убывание)' : 'Сортировка: по убыванию (выключить)');
+      var dirTitle = !active ? 'Сортировка: возрастание'
+        : (s.dir === 'asc' ? 'Сортировка: возрастание (нажмите для убывания)' : 'Сортировка: убывание (нажмите для возрастания)');
       label = '<span style="display:inline-flex;align-items:center;gap:3px">' + c.label +
-        '<button class="reg-sort-btn" onclick="cycleSort(\'' + side + '\',\'' + c.sort + '\')" title="' + dirTitle + '">' + sortIconHtml(active ? s.dir : '') + '</button></span>';
+        '<button class="reg-sort-btn" onclick="cycleSort(\'' + side + '\',\'' + c.sort + '\')" title="' + dirTitle + '">' + sortIconHtml(active ? s.dir : 'asc') + '</button></span>';
     }
     return '<th' + cls + style + titleAttr + '>' + label + '</th>';
   }).join('');
   return '<colgroup>' + REG_COLGROUP[side] + '</colgroup><thead><tr>' + ths + '</tr></thead><tbody></tbody>';
 }
 
-// Переключение сортировки: возрастание → убывание → выключена (обычный порядок)
+// Переключение сортировки (как в decimal number): две стадии —
+// возрастание ↔ убывание; первый клик по колонке — по возрастанию
 function cycleSort(side, col) {
   var st = state[side];
   if (!st.sort || st.sort.col !== col) st.sort = {col: col, dir: 'asc'};
-  else if (st.sort.dir === 'asc') st.sort = {col: col, dir: 'desc'};
-  else st.sort = null;
+  else st.sort.dir = (st.sort.dir === 'asc') ? 'desc' : 'asc';
   renderRegistry(side);
 }
 
@@ -1910,14 +1918,18 @@ function renderRegistry(side) {
       c[5].textContent = r.senderDate || '';
       c[6].textContent = r.summary || '';
       c[7].textContent = empNameOf(r.to);
-      // «Ответ» — вся ячейка зелёная (ответ дан: с ссылкой на исходящее;
-      // не требуется: просто зелёная) или красная (требуется, ответа нет)
+      // «Ответ» («нет»/«да»/рег.номер ответа с ссылкой) + подсветка всей
+      // строки: слабо зелёная (ответа не требуется / ответ дан), слабо
+      // красная (требуется, ответа ещё нет)
       var rs = replyState(r);
-      c[8].className = 'reg-answer' + (rs === 'wait' ? ' wait' : '');
-      c[8].title = rs === 'wait' ? 'Ответ требуется — ответа ещё нет' : (rs === 'done' ? 'Ответ дан' : 'Ответ не требуется');
+      tr.className = rs === 'wait' ? 'ans-red' : 'ans-green';
+      c[8].className = 'reg-answer';
+      c[8].title = rs === 'wait' ? 'Требуется ответ — ответа ещё нет' : (rs === 'done' ? 'Ответ дан' : 'Ответ не требуется');
+      if (rs === 'wait') c[8].textContent = 'да';
+      else if (rs === 'off') c[8].textContent = 'нет';
       if (rs === 'done') c[8].appendChild(buildReplyLinks(r));
       c[9].appendChild(buildActionsCellContent(side, r));
-      tr.appendChild(buildAuthorCell(r));
+      c[10].appendChild(buildAuthorAvatar(r));
       bindRowDblClick(tr, side, r);
     } else {
       tr.innerHTML =
@@ -1934,7 +1946,7 @@ function renderRegistry(side) {
       c[7].textContent = empNameOf(r.exec);
       c[8].appendChild(buildRelatedCell(r));
       c[9].appendChild(buildActionsCellContent(side, r));
-      tr.appendChild(buildAuthorCell(r));
+      c[10].appendChild(buildAuthorAvatar(r));
       bindRowDblClick(tr, side, r);
     }
     tbody.appendChild(tr);
