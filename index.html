@@ -518,7 +518,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.20.01</footer>
+<footer class="ver-footer">v0.21.0</footer>
 
 <script>
 'use strict';
@@ -1032,10 +1032,10 @@ function empByEmail(email) {
   return null;
 }
 
-// Сокращённое имя-отчество: «О.В. Смирнова (Смирнова Ольга Викторовна)»
+// Сокращённое имя-отчество: «О.В. Смирнова» (из «Смирнова Ольга Викторовна»)
 function empDisplay(full) {
   var parts = String(full || '').trim().split(/\s+/);
-  if (parts.length >= 3) return parts[1].charAt(0) + '.' + parts[2].charAt(0) + '. ' + parts[0] + ' (' + full + ')';
+  if (parts.length >= 3) return parts[1].charAt(0) + '.' + parts[2].charAt(0) + '. ' + parts[0];
   if (parts.length === 2) return parts[1].charAt(0) + '. ' + parts[0];
   return full;
 }
@@ -1747,11 +1747,12 @@ function buildAuthorAvatar(r) {
   return div;
 }
 
-// Ячейка «Создан»: аватар с инициалами добавившего (дата — в тултипе)
+// Ячейка «Создан»: пустая, если автор не известен (не забиваем мусором);
+// аватар с инициалами — если known (created_by заполняется триггером user.Email)
 function buildAuthorCell(r) {
   var td = document.createElement('td');
   td.className = 'reg-author';
-  td.appendChild(buildAuthorAvatar(r));
+  if (r.createdBy) td.appendChild(buildAuthorAvatar(r));
   return td;
 }
 
@@ -1964,7 +1965,7 @@ function renderRegistry(side) {
       else if (rs === 'off') c[8].textContent = 'нет';
       if (rs === 'done') c[8].appendChild(buildReplyLinks(r));
       c[9].appendChild(buildActionsCellContent(side, r));
-      c[10].appendChild(buildAuthorAvatar(r));
+      if (r.createdBy) c[10].appendChild(buildAuthorAvatar(r));
       bindRowDblClick(tr, side, r);
     } else {
       tr.innerHTML =
@@ -1981,7 +1982,7 @@ function renderRegistry(side) {
       c[7].textContent = empNameOf(r.exec);
       c[8].appendChild(buildRelatedCell(r));
       c[9].appendChild(buildActionsCellContent(side, r));
-      c[10].appendChild(buildAuthorAvatar(r));
+      if (r.createdBy) c[10].appendChild(buildAuthorAvatar(r));
       bindRowDblClick(tr, side, r);
     }
     tbody.appendChild(tr);
