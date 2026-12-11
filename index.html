@@ -522,7 +522,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.20.02</footer>
+<footer class="ver-footer">v0.21.01</footer>
 
 <script>
 'use strict';
@@ -558,7 +558,7 @@ var COLS = {
     REGNUM: 'regnumber',          // ФОРМУЛА в Grist: год из date + счётчик + код FF. Виджет НЕ пишет
     DATE: 'Date',                 // Date — «Дата» (обязательное)
     ORG: 'Org',                   // Reference → Organizations
-    RECIPIENT: 'Recipient',       // Text — «Получатель» (фамилия; остаётся текстом, в Reference не конвертировать)
+    RECIPIENT: 'Recipient',       // Reference → Organizations; отображение — Contacts
     SUMMARY: 'Summary',           // Text — «Краткое содержание»
     SIGNED: 'SignedBy',           // Reference → Employees — «Кем подписан»
     EXEC: 'Executor',             // Reference → Employees — «Исполнитель»
@@ -660,7 +660,7 @@ var chosenInTo = 0;    // выбранный в форме «Кому» сотр
 var chosenOutSigned = 0;   // «Кем подписан» (rowId сотрудника или 0)
 var chosenOutExec = 0;     // «Исполнитель» (rowId сотрудника или 0)
 var chosenOutRelated = 0;  // «В ответ» (rowId incoming_letters или 0)
-var chosenOutRecipient = ''; // «Получатель» в исходящих (фамилия текстом или '')
+var chosenOutRecipient = 0; // Reference → Organizations (rowId или 0)
 
 // ---------- Общие утилиты (из эталонного виджета) ----------
 
@@ -778,7 +778,11 @@ function resolveAndLoad() {
       ORG: resolveOneTable('ORG'),
       EMP: resolveOneTable('EMP')
     };
-    return Promise.all([loadRefs(), loadRegistry('in'), loadRegistry('out')]);
+    return Promise.all([loadRefs(), loadRegistry('in'), loadRegistry('out')]).then(function () {
+      ['in', 'out'].forEach(function (side) {
+        if (state[side].editId == null) renderRegistry(side);
+      });
+    });
   }).catch(function (err) {
     console.error('[correspondence-book] ошибка загрузки данных:', err);
   }).then(function () { state.refreshing = false; });
@@ -1021,6 +1025,14 @@ function orgNameOf(id) {
   var o = state.orgsById[id];
   return o ? (o.name || '') : (id ? ('#' + id) : '');
 }
+// Reference содержит числовой rowId Organizations; старые текстовые значения
+// оставляем как есть. Не подменяем сохранённое значение при отображении.
+function contactDisplay(value) {
+  if (typeof value !== 'number') return value == null ? '' : String(value);
+  if (!value) return '';
+  var org = state.orgsById[value];
+  return org ? String(org.contacts || '') : ('#' + value);
+}
 function empNameOf(id) {
   var e = state.empsById[id];
   return e ? empDisplay(e.name) : (id ? ('#' + id) : '');
@@ -1046,6 +1058,16 @@ function empDisplay(full) {
 // Фамилии контактных лиц: столбец Contacts Organizations — фамилии через запятую
 function parseContacts(s) {
   return String(s || '').split(',').map(function (t) { return t.trim(); }).filter(Boolean);
+}
+
+// Старые входящие могут содержать текст вместо ссылки: сопоставляем его
+// только с контактами организации самого письма, не угадывая по документу.
+function replyRecipientRef(rec) {
+  if (!rec || !rec.from) return 0;
+  if (typeof rec.from === 'number') return state.orgsById[rec.from] ? rec.from : 0;
+  var org = state.orgsById[rec.org];
+  var sender = String(rec.from).trim().toLowerCase();
+  return org && parseContacts(org.contacts).some(function (s) { return s.toLowerCase() === sender; }) ? org.id : 0;
 }
 
 // getOrg/setOrg работают с rowId организации (или 0). setOrg обязан сам
@@ -1176,9 +1198,8 @@ function bindEmployeeAc(input, drop, clearBtn, getEmp, setEmp) {
 
 // Автокомплит для «Отправителя»/«Получателя»: список — ТОЛЬКО фамилии из
 // $Contacts той организации, что выбрана в поле «Организация» (getFilterOrg).
-// Значение — фамилия ТЕКСТОМ (поле letter_from/Recipient — Text).
-// getValue — текущее значение, setValue — записать фамилию (или '').
-function bindOrgPicker(input, drop, clearBtn, getFilterOrg, getValue, setValue) {
+// В режиме reference сохраняется rowId организации, иначе — текст фамилии.
+function bindOrgPicker(input, drop, clearBtn, getFilterOrg, getValue, setValue, reference) {
   function refreshClear() { clearBtn.classList.toggle('on', !!input.value.trim()); }
   function renderDrop() {
     var q = input.value.trim().toLowerCase();
@@ -1221,7 +1242,7 @@ function bindOrgPicker(input, drop, clearBtn, getFilterOrg, getValue, setValue) 
       item.appendChild(name);
       item.addEventListener('mousedown', function (ev) {
         ev.preventDefault();
-        setValue(f);
+        setValue(reference ? org.id : f);
         drop.classList.remove('on');
         refreshClear();
       });
@@ -1231,7 +1252,11 @@ function bindOrgPicker(input, drop, clearBtn, getFilterOrg, getValue, setValue) 
   }
   input.addEventListener('input', function () {
     // Ручной набор сбрасывает выбор, пока фамилия не выбрана из списка
-    if (getValue() && input.value.trim().toLowerCase() !== String(getValue()).toLowerCase()) setValue('');
+    if (getValue() && input.value.trim().toLowerCase() !== contactDisplay(getValue()).toLowerCase()) {
+      var typed = input.value;
+      setValue('');
+      input.value = typed;
+    }
     refreshClear();
     renderDrop();
   });
@@ -1543,7 +1568,7 @@ function submitOutgoing() {
   var fields = {};
   fields[COLS.OUT.DATE] = inputValueToDate(fDate.value);
   fields[COLS.OUT.ORG] = chosenOutOrg;
-  fields[COLS.OUT.RECIPIENT] = recipient;
+  fields[COLS.OUT.RECIPIENT] = recipient || 0;
   fields[COLS.OUT.SUMMARY] = document.getElementById('fOutSummary').value.trim();
   fields[COLS.OUT.SIGNED] = signedId;
   fields[COLS.OUT.EXEC] = execId;
@@ -1660,7 +1685,7 @@ function prefillOutReply(inRec) {
   document.getElementById('fOutRelatedClear').classList.toggle('on', !!document.getElementById('fOutRelatedInput').value.trim());
   // Ответ уходит туда же, откуда пришло письмо: организация и фамилия отправителя
   setOutOrg(inRec.org || 0);
-  setOutRecipient(inRec.from || '');
+  setOutRecipient(replyRecipientRef(inRec));
   document.getElementById('main').scrollTop = 0;
 }
 
@@ -1695,7 +1720,7 @@ function deleteLast(side) {
   // Подтверждение во встроенном окне виджета (как в decimal number), не браузерное
   showConfirm('Удалить последний номер?', label, function () {
     var actKey = SIDES[side].actKey;
-    grist.docApi.applyUserActions([['DeleteRecord', state.actual[actKey], last.id]]).then(function () {
+    grist.docApi.applyUserActions([['RemoveRecord', state.actual[actKey], last.id]]).then(function () {
       var st = state[side];
       st.records = st.records.filter(function (x) { return x.id !== last.id; });
       if (st.editId === last.id) st.editId = null;
@@ -1717,7 +1742,7 @@ function rowHaystack(side, r) {
       repliesFor(r.id).map(function (x) { return x.regnum; }).join(' '), r.attachments]
       .map(function (v) { return String(v || '').toLowerCase(); }).join(' ');
   }
-  return [r.regnum, orgNameOf(r.org), r.recipient, r.summary, empNameOf(r.signed), empNameOf(r.exec),
+  return [r.regnum, orgNameOf(r.org), contactDisplay(r.recipient), r.summary, empNameOf(r.signed), empNameOf(r.exec),
     r.related ? regnumOfId('in', r.related) : '', r.attachments]
     .map(function (v) { return String(v || '').toLowerCase(); }).join(' ');
 }
@@ -1826,8 +1851,8 @@ var REG_COLS = {
   ]
 };
 var REG_COLGROUP = {
-  in: '<col style="width:30px"><col style="width:7%"><col style="width:7%"><col style="width:16%"><col style="width:9%"><col style="width:8%"><col style="width:29%"><col style="width:8%"><col style="width:8%"><col style="width:2.5%"><col style="width:4.5%">',
-  out: '<col style="width:30px"><col style="width:7%"><col style="width:7%"><col style="width:13%"><col style="width:9%"><col style="width:27%"><col style="width:10%"><col style="width:10%"><col style="width:9%"><col style="width:2.5%"><col style="width:4.5%">'
+  in: '<col style="width:30px"><col style="width:7%"><col style="width:7%"><col style="width:16%"><col style="width:9.9%"><col style="width:8%"><col style="width:28.43%"><col style="width:8.16%"><col style="width:7.6%"><col style="width:2.5%"><col style="width:4.41%">',
+  out: '<col style="width:30px"><col style="width:7%"><col style="width:7%"><col style="width:13%"><col style="width:9%"><col style="width:28.49%"><col style="width:10%"><col style="width:10%"><col style="width:7.6%"><col style="width:2.5%"><col style="width:4.41%">'
 };
 
 function sortIconHtml(dir) {
@@ -1892,7 +1917,7 @@ function sortRowsFor(side, rows) {
     if (s.col === 'regnum') return String(r.regnum || '');
     if (s.col === 'org') return orgNameOf(r.org);
     if (s.col === 'to') return empNameOf(r.to);
-    if (s.col === 'recipient') return String(r.recipient || '');
+    if (s.col === 'recipient') return contactDisplay(r.recipient);
     if (s.col === 'signed') return empNameOf(r.signed);
     if (s.col === 'exec') return empNameOf(r.exec);
     if (s.col === 'answer') { var rank = {wait: 0, done: 1, off: 2}; return rank[replyState(r)]; }
@@ -1987,7 +2012,7 @@ function renderRegistry(side) {
       c[1].textContent = r.regnum || '';
       c[2].textContent = formatDate(r.date);
       c[3].textContent = orgNameOf(r.org);
-      c[4].textContent = r.recipient || '';
+      c[4].textContent = contactDisplay(r.recipient);
       c[5].textContent = r.summary || '';
       c[6].textContent = empNameOf(r.signed);
       c[7].textContent = empNameOf(r.exec);
@@ -2257,6 +2282,13 @@ function editableRowOut(r) {
   bindOrgAc(orgInput, orgDrop, orgClear,
     function () { return localOrg; },
     function (v) {
+      if (localOrg !== v) {
+        localRecipient = 0;
+        if (recAc) {
+          recAc.input.value = '';
+          recAc.clearBtn.classList.remove('on');
+        }
+      }
       localOrg = v;
       orgInput.value = v ? orgNameOf(v) : '';
       orgClear.classList.toggle('on', !!orgInput.value.trim());
@@ -2275,10 +2307,10 @@ function editableRowOut(r) {
     function () { return localRecipient; },
     function (v) {
       localRecipient = v;
-      recAc.input.value = v || '';
+      recAc.input.value = contactDisplay(v);
       recAc.clearBtn.classList.toggle('on', !!v);
-    });
-  recAc.input.value = localRecipient || '';
+    }, true);
+  recAc.input.value = contactDisplay(localRecipient);
   recAc.clearBtn.classList.toggle('on', !!localRecipient);
 
   var tdSummary = document.createElement('td');
@@ -2331,8 +2363,8 @@ function editableRowOut(r) {
       relatedAc.input.value = rec ? (rec.regnum || ('#' + rec.id)) : '';
       relatedAc.clearBtn.classList.toggle('on', !!relatedAc.input.value.trim());
       // Получатель = фамилия того, от кого пришло входящее; организация = его
-      localRecipient = rec ? (rec.from || '') : '';
-      recAc.input.value = localRecipient;
+      localRecipient = replyRecipientRef(rec);
+      recAc.input.value = contactDisplay(localRecipient);
       recAc.clearBtn.classList.toggle('on', !!localRecipient);
       localOrg = rec ? (rec.org || 0) : 0;
       orgInput.value = localOrg ? orgNameOf(localOrg) : '';
@@ -2362,7 +2394,7 @@ function editableRowOut(r) {
     var fields = {};
     fields[COLS.OUT.DATE] = inputValueToDate(inDate.value);
     fields[COLS.OUT.ORG] = localOrg;
-    fields[COLS.OUT.RECIPIENT] = localRecipient;
+    if (localRecipient !== r.recipient) fields[COLS.OUT.RECIPIENT] = localRecipient || 0;
     fields[COLS.OUT.SUMMARY] = inSummary.value.trim();
     fields[COLS.OUT.SIGNED] = localSigned;
     fields[COLS.OUT.EXEC] = localExec;
@@ -2370,7 +2402,7 @@ function editableRowOut(r) {
     grist.docApi.applyUserActions([['UpdateRecord', state.actual.OUT, r.id, fields]]).then(function () {
       r.date = fields[COLS.OUT.DATE];
       r.org = localOrg;
-      r.recipient = fields[COLS.OUT.RECIPIENT];
+      r.recipient = localRecipient;
       r.summary = fields[COLS.OUT.SUMMARY];
       r.signed = fields[COLS.OUT.SIGNED];
       r.exec = fields[COLS.OUT.EXEC];
@@ -2414,11 +2446,11 @@ bindOrgAc(
   null
 );
 
-// Установить «Получателя» исходящего (фамилия текстом или '') — используется
+// Установить «Получателя» исходящего (rowId организации или 0) — используется
 // и автокомплитом, и автозаполнением при выборе «В ответ»
 function setOutRecipient(v) {
   chosenOutRecipient = v;
-  document.getElementById('fOutRecipientInput').value = v || '';
+  document.getElementById('fOutRecipientInput').value = contactDisplay(v);
   document.getElementById('fOutRecipientClear').classList.toggle('on', !!v);
 }
 
@@ -2480,7 +2512,7 @@ bindOrgPicker(
   document.getElementById('fOutRecipientClear'),
   function () { return chosenOutOrg; },
   function () { return chosenOutRecipient; },
-  function (v) { setOutRecipient(v); }
+  function (v) { setOutRecipient(v); }, true
 );
 
 document.getElementById('fInDate').addEventListener('change', function () {
@@ -2535,7 +2567,7 @@ bindRelatedAc(
     document.getElementById('fOutRelatedClear').classList.toggle('on', !!document.getElementById('fOutRelatedInput').value.trim());
     // Ответ уходит туда же, откуда пришло входящее: организация и ФАМИЛИЯ
     // отправителя входящего подставляются сами
-    if (rec) { setOutOrg(rec.org || 0); setOutRecipient(rec.from || ''); }
+    if (rec) { setOutOrg(rec.org || 0); setOutRecipient(replyRecipientRef(rec)); }
     else { setOutRecipient(''); }
   }
 );
