@@ -176,7 +176,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
 .btn-del-last:disabled{opacity:.35;cursor:not-allowed}
 
 /* Ячейка «Создан»: кто добавил (аватар с инициалами) и когда — как в decimal number */
-.reg-author{padding:6px 8px;text-align:center}
+.reg-author{padding:2px 4px;text-align:center}
 .avatar{display:inline-flex;align-items:center;justify-content:center;width:26px;height:22px;border-radius:4pt;color:#fff;font-size:11px;font-weight:600;font-family:inherit;cursor:default;position:relative;user-select:none;margin:0 auto}
 .avatar[data-tooltip]:hover::after{
   content:attr(data-tooltip);
@@ -518,7 +518,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.20.0</footer>
+<footer class="ver-footer">v0.20.01</footer>
 
 <script>
 'use strict';
@@ -1261,11 +1261,25 @@ function bindRelatedAc(input, drop, clearBtn, getRel, setRel) {
       return;
     }
     var matches = state.in.records.slice().sort(byRegNumDesc).filter(function (r) {
+      // Текущее значение всегда остаётся в списке (чтобы можно было вернуться)
+      if (r.id === getRel()) return true;
+      // Остальные — только письма, где ответ требуется и ещё не дан
+      return r.replyReq && repliesFor(r.id).length === 0;
+    });
+    matches = matches.filter(function (r) {
+      if (r.id === getRel()) return true;
       if (!q) return true;
       var hay = [r.regnum, orgNameOf(r.org), r.summary, formatDate(r.date)].join(' ').toLowerCase();
       return hay.indexOf(q) !== -1;
     }).slice(0, 40);
-    if (!matches.length) { drop.classList.remove('on'); return; }
+    if (!matches.length) {
+      var none = document.createElement('div');
+      none.className = 'ac-item';
+      none.textContent = q ? 'Подходящих писем не найдено' : 'Нет писем, ждущих ответа';
+      drop.appendChild(none);
+      drop.classList.add('on');
+      return;
+    }
     matches.forEach(function (r) {
       var item = document.createElement('div');
       item.className = 'ac-item';
@@ -1798,7 +1812,7 @@ var REG_COLS = {
     {label: 'Дата'},
     {label: 'Организация', sort: 'org'},
     {label: 'Получатель', sort: 'recipient'},
-    {label: 'Краткое содержание', left: true},
+    {label: 'Краткое содержание'},
     {label: 'Кем подписан', sort: 'signed'},
     {label: 'Исполнитель', sort: 'exec'},
     {label: 'Вх. письмо'},
@@ -1807,8 +1821,8 @@ var REG_COLS = {
   ]
 };
 var REG_COLGROUP = {
-  in: '<col style="width:30px"><col style="width:7%"><col style="width:7%"><col style="width:16%"><col style="width:9%"><col style="width:8%"><col style="width:29%"><col style="width:8%"><col style="width:8%"><col style="width:2.5%"><col style="width:5.7%">',
-  out: '<col style="width:30px"><col style="width:7%"><col style="width:7%"><col style="width:13%"><col style="width:9%"><col style="width:27%"><col style="width:10%"><col style="width:10%"><col style="width:9%"><col style="width:2.5%"><col style="width:5.7%">'
+  in: '<col style="width:30px"><col style="width:7%"><col style="width:7%"><col style="width:16%"><col style="width:9%"><col style="width:8%"><col style="width:29%"><col style="width:8%"><col style="width:8%"><col style="width:2.5%"><col style="width:4.5%">',
+  out: '<col style="width:30px"><col style="width:7%"><col style="width:7%"><col style="width:13%"><col style="width:9%"><col style="width:27%"><col style="width:10%"><col style="width:10%"><col style="width:9%"><col style="width:2.5%"><col style="width:4.5%">'
 };
 
 function sortIconHtml(dir) {
