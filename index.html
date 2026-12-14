@@ -523,7 +523,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.24.0</footer>
+<footer class="ver-footer">v0.25.0</footer>
 
 <script>
 'use strict';
@@ -772,8 +772,9 @@ function resolveOneTable(actKey) {
   return resolveTableId(candidates, state._allTables) || candidates[0];
 }
 
+var refreshAgain = false;
 function resolveAndLoad() {
-  if (state.refreshing) return; // предыдущая загрузка ещё не закончилась — ближайший таймер догонит
+  if (state.refreshing) { refreshAgain = true; return; }
   state.refreshing = true;
   listTablesSafe().then(function (allTables) {
     state._allTables = allTables;
@@ -791,7 +792,10 @@ function resolveAndLoad() {
     });
   }).catch(function (err) {
     console.error('[correspondence-book] ошибка загрузки данных:', err);
-  }).then(function () { state.refreshing = false; });
+  }).then(function () {
+    state.refreshing = false;
+    if (refreshAgain) { refreshAgain = false; resolveAndLoad(); }
+  });
 }
 
 function loadRefs() {
@@ -1507,6 +1511,36 @@ function findById(side, id) {
   return null;
 }
 
+// Показываем добавленную запись сразу, не выдавая прогноз за реальный номер.
+// Затем целенаправленно перечитываем таблицу, не дожидаясь таймера onRecords.
+function showAddedRecord(side, rec) {
+  var st = state[side];
+  if (!rec.id) { scheduleRefresh(); return; }
+  if (!findById(side, rec.id)) {
+    rec.pending = true;
+    st.records.push(rec);
+  }
+  if (side === 'in') rebuildInById(); else rebuildOutIndex();
+  renderYearBar(side);
+  if (st.editId == null) renderRegistry(side);
+  updateDeleteBtns();
+  grist.docApi.fetchTable(state.actual[SIDES[side].actKey]).then(function (table) {
+    var rows = rowsFromTable(table, side === 'in' ? inRowSpec() : outRowSpec());
+    var row = rows.filter(function (r) { return r.id === rec.id; })[0];
+    if (!row) return;
+    var pos = st.records.findIndex(function (r) { return r.id === row.id; });
+    if (pos < 0) st.records.push(row); else st.records[pos] = row;
+    if (side === 'in') rebuildInById(); else rebuildOutIndex();
+    renderYearBar(side);
+    if (st.editId == null) renderRegistry(side);
+    updatePreviews();
+    updateDeleteBtns();
+  }).catch(function (err) {
+    console.error('[correspondence-book] запись создана, но обновить её не удалось:', err);
+  });
+  scheduleRefresh();
+}
+
 function submitIncoming() {
   var fDate = document.getElementById('fInDate');
   var fOrg = document.getElementById('fInOrgInput');
@@ -1544,8 +1578,8 @@ function submitIncoming() {
       id: rowId,
       regnum: '',
       date: fields[COLS.IN.DATE],
-      org: chosenInOrg,
-      from: chosenInFrom,
+      org: fields[COLS.IN.ORG],
+      from: fields[COLS.IN.FROM],
       senderNum: fields[COLS.IN.SENDER_NUM],
       senderDate: fields[COLS.IN.SENDER_DATE],
       summary: fields[COLS.IN.SUMMARY],
@@ -1555,12 +1589,8 @@ function submitIncoming() {
       createdAt: null,
       attachments: ''
     };
-    state.in.records.push(rec);
-    rebuildInById();
     resetInForm();
-    renderYearBar('in');
-    renderRegistry('in');
-    updateDeleteBtns();
+    showAddedRecord('in', rec);
     if (file) {
       // ALSO-FASTAPI: сюда встанет отправка file в FastAPI (NAS) и запись
       // возвращённой ссылки в столбец attachments. Пока сервис не реализован,
@@ -1610,7 +1640,7 @@ function submitOutgoing() {
       id: rowId,
       regnum: '',
       date: fields[COLS.OUT.DATE],
-      org: chosenOutOrg,
+      org: fields[COLS.OUT.ORG],
       recipient: recipient,
       summary: fields[COLS.OUT.SUMMARY],
       signed: signedId,
@@ -1620,12 +1650,8 @@ function submitOutgoing() {
       createdAt: null,
       attachments: ''
     };
-    state.out.records.push(rec);
-    rebuildOutIndex();
     resetOutForm();
-    renderYearBar('out');
-    renderRegistry('out');
-    updateDeleteBtns();
+    showAddedRecord('out', rec);
     if (file) {
       // ALSO-FASTAPI: отправка file в FastAPI (NAS) и запись ссылки в
       // attachments — см. комментарий в submitIncoming.
@@ -1937,7 +1963,10 @@ function cycleSort(side, col) {
 
 // Сортировка строк реестра: активная сортировка или обычный порядок (номер убыв.)
 function sortRowsFor(side, rows) {
-  rows.sort(byRegNumDesc);
+  rows.sort(function (a, b) {
+    if (!!a.pending !== !!b.pending) return a.pending ? -1 : 1;
+    return byRegNumDesc(a, b);
+  });
   var s = state[side].sort;
   if (!s) return rows;
   function val(r) {
@@ -2010,7 +2039,7 @@ function renderRegistry(side) {
         '<td></td><td class="reg-answer"></td><td class="reg-actions"></td><td class="reg-author"></td>';
       var c = tr.children;
       c[0].appendChild(buildDownloadCellContent(side, r));
-      c[1].textContent = r.regnum || '';
+      c[1].textContent = r.regnum || (r.pending ? '…' : '');
       c[2].textContent = formatDate(r.date);
       c[3].textContent = orgNameOf(r.org);
       c[4].textContent = r.senderNum || '';
@@ -2036,7 +2065,7 @@ function renderRegistry(side) {
         '<td></td><td class="reg-name"></td><td></td><td></td><td class="reg-reply"></td><td class="reg-actions"></td><td class="reg-author"></td>';
       var c = tr.children;
       c[0].appendChild(buildDownloadCellContent(side, r));
-      c[1].textContent = r.regnum || '';
+      c[1].textContent = r.regnum || (r.pending ? '…' : '');
       c[2].textContent = formatDate(r.date);
       c[3].textContent = orgNameOf(r.org);
       c[4].textContent = contactDisplay(r.recipient);
