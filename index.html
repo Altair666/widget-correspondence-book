@@ -522,7 +522,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.27.02</footer>
+<footer class="ver-footer">v0.27.03</footer>
 
 <script>
 'use strict';
@@ -1161,12 +1161,13 @@ function bindOrgAc(input, drop, clearBtn, getOrg, setOrg, onChange) {
   refreshClear();
 }
 
-// Автокомплит сотрудников (тот же паттерн ac-wrap, что у организаций): поиск
-// по ФИО и краткому коду. getEmp/setEmp работают с rowId сотрудника (или 0).
+// Автокомплит сотрудников: поиск по ФИО, краткому коду и инициалам Team.
+// getEmp/setEmp работают с rowId сотрудника (или 0).
 function bindEmployeeAc(input, drop, clearBtn, getEmp, setEmp) {
   function refreshClear() { clearBtn.classList.toggle('on', !!input.value.trim()); }
   function renderDrop() {
-    var q = input.value.trim().toLowerCase();
+    var q = normalizeSearch(input.value.trim());
+    var initialsQuery = normalizeInitials(q);
     drop.innerHTML = '';
     if (!state.refsLoaded) {
       var loading = document.createElement('div');
@@ -1180,8 +1181,10 @@ function bindEmployeeAc(input, drop, clearBtn, getEmp, setEmp) {
     Object.keys(state.empsById).forEach(function (id) {
       var e = state.empsById[id];
       var disp = empDisplay(e.name);
-      var hay = (disp + ' ' + (e.name || '') + ' ' + (e.short || '')).toLowerCase();
-      if (!q || hay.indexOf(q) !== -1) matches.push(e);
+      var hay = normalizeSearch(disp + ' ' + (e.name || '') + ' ' + (e.short || ''));
+      var initials = normalizeInitials(e.initials);
+      if (!q || hay.indexOf(q) !== -1 ||
+          (initialsQuery && initials.indexOf(initialsQuery) !== -1)) matches.push(e);
     });
     matches = matches.slice(0, 40);
     if (!matches.length) { drop.classList.remove('on'); return; }
@@ -1209,7 +1212,11 @@ function bindEmployeeAc(input, drop, clearBtn, getEmp, setEmp) {
   input.addEventListener('input', function () {
     // Ручной набор текста сбрасывает выбор, пока не выбран сотрудник из списка:
     // в записи пишется настоящий Reference, а не произвольный текст
-    if (getEmp() && input.value.trim().toLowerCase() !== empNameOf(getEmp()).toLowerCase()) setEmp(0);
+    if (getEmp() && input.value.trim().toLowerCase() !== empNameOf(getEmp()).toLowerCase()) {
+      var typed = input.value;
+      setEmp(0);
+      input.value = typed;
+    }
     refreshClear();
     renderDrop();
   });
@@ -1914,18 +1921,22 @@ function normalizeSearch(value) {
   return String(value || '').toLowerCase().replace(/ё/g, 'е');
 }
 
+function normalizeInitials(value) {
+  return normalizeSearch(value).replace(/[.\s]/g, '');
+}
+
 function employeeFullName(id) {
   var emp = state.empsById[id];
   return emp ? emp.name : '';
 }
 
 function rowMatchesInitials(side, r, query) {
-  var initialsQuery = normalizeSearch(query).replace(/[.\s]/g, '');
+  var initialsQuery = normalizeInitials(query);
   if (!initialsQuery) return false;
   var ids = side === 'in' ? [r.to] : [r.exec, r.signed];
   return ids.some(function (id) {
     var emp = state.empsById[id];
-    var initials = emp ? normalizeSearch(emp.initials).replace(/[.\s]/g, '') : '';
+    var initials = emp ? normalizeInitials(emp.initials) : '';
     return initials && initials.indexOf(initialsQuery) !== -1;
   });
 }
