@@ -522,7 +522,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.26.0</footer>
+<footer class="ver-footer">v0.27.0</footer>
 
 <script>
 'use strict';
@@ -1910,15 +1910,35 @@ function deleteLast(side) {
 
 // ---------- Реестр (таблица + инлайн-редактирование) ----------
 
+function normalizeSearch(value) {
+  return String(value || '').toLowerCase().replace(/ё/g, 'е');
+}
+
+function employeeFullName(id) {
+  var emp = state.empsById[id];
+  return emp ? emp.name : '';
+}
+
+function rowMatchesInitials(side, r, query) {
+  var initialsQuery = normalizeSearch(query).replace(/[.\s]/g, '');
+  if (!initialsQuery) return false;
+  var ids = side === 'in' ? [r.to] : [r.exec, r.signed];
+  return ids.some(function (id) {
+    var emp = state.empsById[id];
+    var initials = emp ? normalizeSearch(emp.initials).replace(/[.\s]/g, '') : '';
+    return initials && initials.indexOf(initialsQuery) !== -1;
+  });
+}
+
 function rowHaystack(side, r) {
   if (side === 'in') {
-    return [r.regnum, orgNameOf(r.org), senderDisplay(r.from), r.senderNum, formatDate(r.senderDate), r.summary, empNameOf(r.to),
+    return [r.regnum, orgNameOf(r.org), senderDisplay(r.from), r.senderNum, formatDate(r.senderDate), r.summary, empNameOf(r.to), employeeFullName(r.to),
       repliesFor(r.id).map(function (x) { return x.regnum; }).join(' ')]
-      .map(function (v) { return String(v || '').toLowerCase(); }).join(' ');
+      .map(normalizeSearch).join(' ');
   }
-  return [r.regnum, orgNameOf(r.org), contactDisplay(r.recipient), r.summary, empNameOf(r.signed), empNameOf(r.exec),
+  return [r.regnum, orgNameOf(r.org), contactDisplay(r.recipient), r.summary, empNameOf(r.signed), employeeFullName(r.signed), empNameOf(r.exec), employeeFullName(r.exec),
     r.related ? regnumOfId('in', r.related) : '']
-    .map(function (v) { return String(v || '').toLowerCase(); }).join(' ');
+    .map(normalizeSearch).join(' ');
 }
 
 // Кнопка редактирования в ячейке действий (удаление — кнопкой «Удалить последний»)
@@ -2122,10 +2142,12 @@ function renderRegistry(side) {
     return;
   }
 
-  var q = (document.getElementById(cfg.els.filter).value || '').trim().toLowerCase();
+  var q = normalizeSearch((document.getElementById(cfg.els.filter).value || '').trim());
   var rows = sortRowsFor(side, st.records.slice());
   if (q) {
-    rows = rows.filter(function (r) { return rowHaystack(side, r).indexOf(q) !== -1; });
+    rows = rows.filter(function (r) {
+      return rowHaystack(side, r).indexOf(q) !== -1 || rowMatchesInitials(side, r, q);
+    });
   }
   if (st.yearFilter != null) {
     rows = rows.filter(function (r) { return dateToYear(r.date) === st.yearFilter; });
