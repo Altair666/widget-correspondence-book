@@ -522,7 +522,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.27.01</footer>
+<footer class="ver-footer">v0.27.02</footer>
 
 <script>
 'use strict';
@@ -1925,13 +1925,8 @@ function rowMatchesInitials(side, r, query) {
   var ids = side === 'in' ? [r.to] : [r.exec, r.signed];
   return ids.some(function (id) {
     var emp = state.empsById[id];
-    if (!emp) return false;
-    var initials = normalizeSearch(emp.initials).replace(/[.\s]/g, '');
-    var nameInitials = normalizeSearch(emp.name).trim().split(/\s+/).map(function (part) {
-      return part.charAt(0);
-    }).join('');
-    return (initials && initials.indexOf(initialsQuery) !== -1) ||
-      (nameInitials && nameInitials.indexOf(initialsQuery) !== -1);
+    var initials = emp ? normalizeSearch(emp.initials).replace(/[.\s]/g, '') : '';
+    return initials && initials.indexOf(initialsQuery) !== -1;
   });
 }
 
