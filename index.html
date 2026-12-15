@@ -97,10 +97,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
 .btn-add:hover{opacity:.88}
 .btn-add:active{transform:scale(.98)}
 .btn-add:disabled{opacity:.35;cursor:not-allowed}
-/* Кнопка вложения — в стиле кнопки регистрации; оранжевая, пока файл не
-   выбран, зелёная с подписью «Файл приложен» — после выбора. Сама передача
-   файла (FastAPI → NAS) пока не реализована: модуль будет подключен позже,
-   место для вызова помечено в submitIncoming/submitOutgoing. */
+/* Кнопка вложения: оранжевая до выбора PDF, зелёная после выбора. */
 .btn-file{display:flex;align-items:center;justify-content:center;gap:6px;background:#E07B1F;color:#fff;border:none;border-radius:var(--r);padding:9px 16px;font-family:inherit;font-size:12px;font-weight:500;cursor:pointer;transition:opacity .15s,transform .1s;width:100%}
 .btn-file:hover{opacity:.88}
 .btn-file:active{transform:scale(.98)}
@@ -138,6 +135,8 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
 .reg-answer .reply-link{color:var(--acc)}
 .ans-red .reg-answer{color:var(--red)}
 .reg-dl-wrap{display:flex;align-items:center;justify-content:center;width:100%;gap:2px}
+.file-edit-controls{display:flex;flex-direction:column;align-items:center;gap:3px}
+.file-edit-controls .btn-mini{width:20px;height:20px;max-width:100%;padding:0;font-size:13px;line-height:1}
 .reg-dl-head{color:var(--red)}
 .dl-btn{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:1px solid transparent;border-radius:4pt;background:transparent;color:var(--red);cursor:pointer;flex-shrink:0;transition:all .1s;padding:0}
 .dl-btn:hover{background:var(--red-bg);color:var(--red);border-color:var(--red-brd)}
@@ -523,7 +522,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.25.0</footer>
+<footer class="ver-footer">v0.26.0</footer>
 
 <script>
 'use strict';
@@ -532,6 +531,10 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
 // КОНСТАНТЫ: названия таблиц и столбцов (по ТЗ вынесены в начало файла,
 // чтобы их легко менять). Все обращения к данным идут через эти константы.
 // ═══════════════════════════════════════════════════════════════════════════
+var FILE_API = 'https://db.mp-lab.ru/fileAPI/';
+var FILE_TYPES = { in: 'incoming_letters', out: 'outgoing_letters' };
+var FILE_DELETE_STRICT = true;
+
 var TBL = {
   INCOMING: 'incoming_letters',
   OUTGOING: 'outgoing_letters',
@@ -554,7 +557,7 @@ var COLS = {
     REPLY_REQ: 'ReplyRequired',   // Bool — «Требуется ответ»
     CREATED_BY: 'created_by',     // Text — кто добавил (виджет пишет сам)
     CREATED_AT: 'created_at',     // Int — когда добавил (эпоха, сек; виджет пишет сам)
-    ATT: 'attachments'            // Text — ссылка на файл на NAS (наполнит будущий FastAPI-модуль)
+    ATT: 'attachments'            // Text — строковый ID файла в fileAPI
   },
   OUT: {
     REGNUM: 'regnumber',          // ФОРМУЛА в Grist: год из date + счётчик + код FF. Виджет НЕ пишет
@@ -567,7 +570,7 @@ var COLS = {
     RELATED: 'RelatedIncoming',   // Reference → incoming_letters — «Входящее письмо»
     CREATED_BY: 'created_by',     // Text — кто добавил (виджет пишет сам)
     CREATED_AT: 'created_at',     // Int — когда добавил (эпоха, сек; виджет пишет сам)
-    ATT: 'attachments'            // Text — ссылка на файл на NAS (наполнит будущий FastAPI-модуль)
+    ATT: 'attachments'            // Text — строковый ID файла в fileAPI
   },
   ORG: { NAME: 'Name' },
   CONTACT: { NAME: 'contact_name', COMPANY: 'company_id' },
@@ -591,13 +594,7 @@ var TABLE_CANDIDATES = {
 // Настройки подключения к таблицам убраны (по ТЗ): имена берутся ТОЛЬКО из
 // констант TBL/COLS выше. Смена имён = правка одной строки в начале файла.
 
-// ─── Вложения (задел на будущее) ───
-// Файлы писем будут храниться на NAS, а в столбце attachments остаётся
-// ТЕКСТОВАЯ ссылка. FastAPI-сервис передачи пока не реализован — модуль
-// отправки пропущен по указанию пользователя: выбранный в форме файл
-// никуда не отправляется, место для будущего вызова помечено в
-// submitIncoming/submitOutgoing (см. ALSO-FASTAPI). Когда сервис появится,
-// достаточно дописать отправку в одном месте.
+// Вложения хранятся в fileAPI, в Grist сохраняется строковый ID файла.
 
 // Конфигурация вкладок: одна и та же машинерия (годы, реестр, фильтры) работает
 // с обеими вкладками через эту карту.
@@ -1466,16 +1463,81 @@ function updatePreviews() {
 }
 
 // ---------- Вложения ----------
-// FastAPI-сервис передачи файлов на NAS пока не реализован — модуль отправки
-// пропущен (см. ALSO-FASTAPI в начале файла). В столбце attachments живёт
-// текстовая ссылка; значок в реестре активен, только когда по ней открывается
-// URL. Выбранный в форме файл пока никуда не отправляется.
-
-// Ссылка по значению attachments: полный URL открывается как есть; пути без
-// хоста откроются, когда появится будущий FASTAPI_DOWNLOAD_BASE.
+function fileRequest(path, options) {
+  options.mode = 'cors';
+  options.credentials = 'omit';
+  return fetch(FILE_API + path, options).then(function (response) {
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    return response.json();
+  }).catch(function (err) {
+    throw new Error('Ошибка файлового сервиса: ' + (err.message || err));
+  });
+}
+function fileRename(id, regnum) {
+  return fileRequest('edit', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({file_id: id, file_name: regnum + '.pdf'})});
+}
+function fileDelete(id) {
+  return fileRequest('delete', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({files_id: id})});
+}
+var pendingUploads = {};
+function fileUpload(kind, regnum, file) {
+  if (!FILE_TYPES[kind]) return Promise.reject(new Error('Неизвестный тип письма'));
+  var fd = new FormData();
+  fd.append('files', file, regnum + '.pdf');
+  fd.append('file_type', FILE_TYPES[kind]);
+  fd.append('version', '1');
+  return fileRequest('upload', {method: 'POST', body: fd}).then(function (data) {
+    var id = Number(data.id);
+    if (!Number.isSafeInteger(id) || id <= 0) throw new Error('Сервис не вернул корректный ID файла');
+    pendingUploads[id] = true;
+    return fileRename(id, regnum).catch(function (err) {
+      console.warn('Не удалось переименовать файл ' + id + ':', err);
+    }).then(function () { return id; });
+  });
+}
+function attachmentId(r) {
+  var v = String(r.attachments || '').trim();
+  if (!/^\d+$/.test(v)) return null;
+  var id = Number(v);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+function fileList(kind, regnum) {
+  return fileRequest('list?file_type=' + encodeURIComponent(FILE_TYPES[kind]) +
+    '&file_name=' + encodeURIComponent(regnum + '.pdf'), {method: 'GET'});
+}
+// Не ищем файлы при открытии; очистка выполняется только перед конкретным именем.
+function evictOrphans(kind, regnum, keepId, knownRows) {
+  if (!FILE_TYPES[kind] || !regnum) return Promise.resolve();
+  var rowsPromise = knownRows ? Promise.resolve(knownRows) :
+    grist.docApi.fetchTable(state.actual[SIDES[kind].actKey]).then(function (table) {
+      return rowsFromTable(table, kind === 'in' ? inRowSpec() : outRowSpec());
+    });
+  return rowsPromise.then(function (rows) {
+    if (!rows || !rows.length) return;
+    var refs = {};
+    rows.forEach(function (r) { var id = attachmentId(r); if (id !== null) refs[id] = true; });
+    return fileList(kind, regnum).then(function (files) {
+      if (!Array.isArray(files)) throw new Error('Некорректный список файлов');
+      var chain = Promise.resolve();
+      files.forEach(function (f) {
+        var id = Number(f.id);
+        if (!Number.isSafeInteger(id) || id <= 0 || f.file_name !== regnum + '.pdf' ||
+            id === keepId || refs[id] || pendingUploads[id]) return;
+        chain = chain.then(function () {
+          if (pendingUploads[id]) return;
+          return fileDelete(id).catch(function (err) { console.warn('Не удалён файл ' + id + ':', err); });
+        });
+      });
+      return chain;
+    });
+  }).catch(function (err) { console.warn('Очистка файлов пропущена:', err); });
+}
 function attachmentUrl(r) {
   var v = String(r.attachments || '').trim();
-  if (!v) return null;
+  var id = attachmentId(r);
+  if (id !== null) return FILE_API + 'download/' + id;
   if (/^https?:\/\//i.test(v)) return v;
   return null;
 }
@@ -1484,7 +1546,7 @@ function buildDownloadBtn(side, r) {
   var stored = String(r.attachments || '').trim();
   var url = attachmentUrl(r);
   var btn = iconButton('dl-btn', pdfSvg(), stored
-    ? (url ? 'Открыть вложение' : 'Файл на NAS: ' + stored)
+    ? (url ? 'Открыть вложение' : 'Неподдерживаемое значение вложения: ' + stored)
     : 'Вложение не прикреплено');
   if (!url) {
     btn.disabled = true;
@@ -1515,7 +1577,7 @@ function findById(side, id) {
 // Затем целенаправленно перечитываем таблицу, не дожидаясь таймера onRecords.
 function showAddedRecord(side, rec) {
   var st = state[side];
-  if (!rec.id) { scheduleRefresh(); return; }
+  if (!rec.id) { scheduleRefresh(); return Promise.reject(new Error('Grist не вернул ID записи')); }
   if (!findById(side, rec.id)) {
     rec.pending = true;
     st.records.push(rec);
@@ -1524,7 +1586,8 @@ function showAddedRecord(side, rec) {
   renderYearBar(side);
   if (st.editId == null) renderRegistry(side);
   updateDeleteBtns();
-  grist.docApi.fetchTable(state.actual[SIDES[side].actKey]).then(function (table) {
+  scheduleRefresh();
+  return grist.docApi.fetchTable(state.actual[SIDES[side].actKey]).then(function (table) {
     var rows = rowsFromTable(table, side === 'in' ? inRowSpec() : outRowSpec());
     var row = rows.filter(function (r) { return r.id === rec.id; })[0];
     if (!row) return;
@@ -1535,10 +1598,63 @@ function showAddedRecord(side, rec) {
     if (st.editId == null) renderRegistry(side);
     updatePreviews();
     updateDeleteBtns();
-  }).catch(function (err) {
-    console.error('[correspondence-book] запись создана, но обновить её не удалось:', err);
+    return row;
   });
-  scheduleRefresh();
+}
+
+function persistAttachment(side, rowId, value) {
+  var fields = {};
+  fields[(side === 'in' ? COLS.IN : COLS.OUT).ATT] = value;
+  return grist.docApi.applyUserActions([['UpdateRecord', state.actual[SIDES[side].actKey], rowId, fields]]).then(function () {
+    var current = findById(side, rowId);
+    if (current) current.attachments = value;
+    if (state[side].editId == null) renderRegistry(side);
+    scheduleRefresh();
+  });
+}
+function readRows(side) {
+  return grist.docApi.fetchTable(state.actual[SIDES[side].actKey]).then(function (table) {
+    return rowsFromTable(table, side === 'in' ? inRowSpec() : outRowSpec());
+  });
+}
+function waitForRegnum(side, id, firstRow, retries) {
+  if (firstRow && firstRow.regnum) return Promise.resolve(firstRow);
+  if (!retries) return Promise.reject(new Error('Регистрационный номер ещё не рассчитан'));
+  return new Promise(function (resolve) { setTimeout(resolve, 500); }).then(function () {
+    return readRows(side);
+  }).then(function (rows) {
+    var row = rows.filter(function (r) { return r.id === id; })[0];
+    return waitForRegnum(side, id, row, retries - 1);
+  });
+}
+function finishAddedWithFile(side, rec, file) {
+  var st = state[side];
+  if (file && rec.id) {
+    if (!st.pendingFileRows) st.pendingFileRows = {};
+    st.pendingFileRows[rec.id] = true;
+  }
+  return showAddedRecord(side, rec).then(function (row) {
+    if (!file) return;
+    return waitForRegnum(side, rec.id, row, 3).then(function (fresh) {
+      return evictOrphans(side, fresh.regnum, null).then(function () {
+        return fileUpload(side, fresh.regnum, file);
+      });
+    }).then(function (id) {
+      return persistAttachment(side, rec.id, String(id)).then(function () {
+        delete pendingUploads[id];
+        rec.attachments = String(id);
+      }).catch(function (err) {
+        throw new Error('Файл загружен (id ' + id + '), но ссылка не сохранена: ' + err.message);
+      });
+    });
+  }).catch(function (err) {
+    if (file) window.alert('Запись создана, но файл не загружен: ' + err.message + '. Прикрепите его через редактирование строки.');
+    else console.error('[correspondence-book] запись создана, но не обновлена:', err);
+    scheduleRefresh();
+  }).then(function () {
+    if (st.pendingFileRows) delete st.pendingFileRows[rec.id];
+    updateDeleteBtns();
+  });
 }
 
 function submitIncoming() {
@@ -1590,12 +1706,7 @@ function submitIncoming() {
       attachments: ''
     };
     resetInForm();
-    showAddedRecord('in', rec);
-    if (file) {
-      // ALSO-FASTAPI: сюда встанет отправка file в FastAPI (NAS) и запись
-      // возвращённой ссылки в столбец attachments. Пока сервис не реализован,
-      // выбранный файл не отправляется и остаётся только локально.
-    }
+    return finishAddedWithFile('in', rec, file);
   }).catch(showError).then(function () { btn.disabled = false; });
 }
 
@@ -1651,11 +1762,7 @@ function submitOutgoing() {
       attachments: ''
     };
     resetOutForm();
-    showAddedRecord('out', rec);
-    if (file) {
-      // ALSO-FASTAPI: отправка file в FastAPI (NAS) и запись ссылки в
-      // attachments — см. комментарий в submitIncoming.
-    }
+    return finishAddedWithFile('out', rec, file);
   }).catch(showError).then(function () { btn.disabled = false; });
 }
 
@@ -1759,7 +1866,7 @@ function updateDeleteBtns() {
   ['in', 'out'].forEach(function (side) {
     var btn = document.getElementById(side === 'in' ? 'btnDelLastIn' : 'btnDelLastOut');
     var last = lastRecord(side);
-    btn.disabled = !last;
+    btn.disabled = !last || !!state[side].deleting || !!(last && state[side].pendingFileRows && state[side].pendingFileRows[last.id]);
     btn.title = last
       ? ('Удалить последний номер:\n' + (last.regnum || ('#' + last.id)) + ' — ' + orgNameOf(last.org))
       : 'Нет записей';
@@ -1768,13 +1875,24 @@ function updateDeleteBtns() {
 
 function deleteLast(side) {
   var last = lastRecord(side);
-  if (!last) return;
+  if (!last || (state[side].pendingFileRows && state[side].pendingFileRows[last.id])) return;
   var label = (last.regnum || ('#' + last.id)) + (last.summary ? ' — ' + last.summary : '');
   // Подтверждение во встроенном окне виджета (как в decimal number), не браузерное
   showConfirm('Удалить последний номер?', label, function () {
-    var actKey = SIDES[side].actKey;
-    grist.docApi.applyUserActions([['RemoveRecord', state.actual[actKey], last.id]]).then(function () {
-      var st = state[side];
+    var st = state[side], actKey = SIDES[side].actKey;
+    if (st.deleting) return;
+    st.deleting = true;
+    updateDeleteBtns();
+    var id = attachmentId(last), fileRemoved = false, fileLeft = false;
+    var removal = id === null ? Promise.resolve() : fileDelete(id).then(function () {
+      fileRemoved = true;
+    }).catch(function (err) {
+      if (FILE_DELETE_STRICT) throw new Error('Файл не удалён, запись оставлена: ' + err.message);
+      fileLeft = true;
+    });
+    removal.then(function () {
+      return grist.docApi.applyUserActions([['RemoveRecord', state.actual[actKey], last.id]]);
+    }).then(function () {
       st.records = st.records.filter(function (x) { return x.id !== last.id; });
       if (st.editId === last.id) st.editId = null;
       if (side === 'out') rebuildOutIndex(); else rebuildInById();
@@ -1782,8 +1900,11 @@ function deleteLast(side) {
       renderYearBar(side);
       renderRegistry(side);
       updatePreviews();
-      updateDeleteBtns();
-    }).catch(showError);
+      if (fileLeft) window.alert('Запись удалена, файл остался на сервере (id ' + id + ')');
+    }).catch(function (err) {
+      if (fileRemoved) showError(new Error('Файл удалён, но запись осталась: ' + err.message));
+      else showError(err);
+    }).then(function () { st.deleting = false; updateDeleteBtns(); });
   });
 }
 
@@ -1792,11 +1913,11 @@ function deleteLast(side) {
 function rowHaystack(side, r) {
   if (side === 'in') {
     return [r.regnum, orgNameOf(r.org), senderDisplay(r.from), r.senderNum, formatDate(r.senderDate), r.summary, empNameOf(r.to),
-      repliesFor(r.id).map(function (x) { return x.regnum; }).join(' '), r.attachments]
+      repliesFor(r.id).map(function (x) { return x.regnum; }).join(' ')]
       .map(function (v) { return String(v || '').toLowerCase(); }).join(' ');
   }
   return [r.regnum, orgNameOf(r.org), contactDisplay(r.recipient), r.summary, empNameOf(r.signed), empNameOf(r.exec),
-    r.related ? regnumOfId('in', r.related) : '', r.attachments]
+    r.related ? regnumOfId('in', r.related) : '']
     .map(function (v) { return String(v || '').toLowerCase(); }).join(' ');
 }
 
@@ -2107,6 +2228,110 @@ function bindRowDblClick(tr, side, r) {
   });
 }
 
+// ---------- Инлайн-редактирование ----------
+function buildFileEditor(side, r, container) {
+  var local = {file: null, remove: false};
+  var wrap = document.createElement('span');
+  wrap.className = 'file-edit-controls';
+  var input = document.createElement('input');
+  input.type = 'file'; input.accept = '.pdf,application/pdf'; input.style.display = 'none';
+  var pick = document.createElement('button');
+  pick.type = 'button'; pick.className = 'btn-secondary btn-mini';
+  var remove = document.createElement('button');
+  remove.type = 'button'; remove.className = 'btn-secondary btn-mini'; remove.textContent = '×';
+  remove.title = 'Убрать вложение'; remove.setAttribute('aria-label', 'Убрать вложение');
+  function update() {
+    var label = (r.attachments && !local.remove) || local.file ? 'Заменить' : 'Прикрепить';
+    pick.textContent = label === 'Заменить' ? '↻' : '+';
+    pick.title = local.file ? label + ': ' + local.file.name : label + ' PDF';
+    pick.setAttribute('aria-label', label + ' PDF');
+    remove.style.display = local.file || (r.attachments && !local.remove) ? '' : 'none';
+  }
+  pick.addEventListener('click', function () { input.click(); });
+  input.addEventListener('change', function () {
+    if (input.files && input.files[0]) { local.file = input.files[0]; local.remove = false; }
+    update();
+  });
+  remove.addEventListener('click', function () {
+    local.file = null; input.value = '';
+    local.remove = !!r.attachments;
+    update();
+  });
+  wrap.appendChild(input); wrap.appendChild(pick); wrap.appendChild(remove);
+  container.appendChild(wrap); update();
+  return local;
+}
+function snapshotRegnums(side) {
+  var result = {};
+  state[side].records.forEach(function (r) { result[r.id] = r.regnum || ''; });
+  return result;
+}
+function finishEditedFiles(side, r, snapshot, editor) {
+  var warnings = [], rows, row, replaced = false, fileError = null;
+  var oldId = attachmentId(r);
+  return readRows(side).then(function (fresh) {
+    rows = fresh;
+    row = rows.filter(function (x) { return x.id === r.id; })[0];
+    if (!row) throw new Error('Сохранённая строка не найдена при перечитывании');
+    if ((editor.file || editor.remove) && String(row.attachments || '') !== String(r.attachments || ''))
+      throw new Error('Вложение изменилось другим пользователем; обновите запись и повторите');
+    if (editor.file) {
+      if (!row.regnum) throw new Error('Регистрационный номер ещё не рассчитан');
+      return evictOrphans(side, row.regnum, null, rows).then(function () {
+        return fileUpload(side, row.regnum, editor.file);
+      }).then(function (id) {
+        return persistAttachment(side, r.id, String(id)).then(function () {
+          delete pendingUploads[id];
+          r.attachments = row.attachments = String(id);
+          replaced = true;
+          if (oldId !== null && oldId !== id) return fileDelete(oldId).catch(function () {
+            warnings.push('Старый файл остался на сервере (id ' + oldId + ')');
+          });
+        }).catch(function (err) {
+          throw new Error('Файл загружен (id ' + id + '), но ссылка не сохранена: ' + err.message);
+        });
+      });
+    }
+    if (editor.remove) {
+      var removePromise = oldId === null ? Promise.resolve(true) : fileDelete(oldId).then(function () { return true; }, function () {
+        if (FILE_DELETE_STRICT) { warnings.push('Файл не удалён, ссылка сохранена'); return false; }
+        warnings.push('Файл остался на сервере (id ' + oldId + ')'); return true;
+      });
+      return removePromise.then(function (canClear) {
+        if (!canClear) return;
+        return persistAttachment(side, r.id, '').then(function () { r.attachments = row.attachments = ''; });
+      });
+    }
+  }).catch(function (err) {
+    fileError = 'Ошибка файла: ' + (err.message || err);
+  }).then(function () {
+    var failed = 0, chain = Promise.resolve();
+    (rows || []).forEach(function (item) {
+      var id = attachmentId(item);
+      if (!Object.prototype.hasOwnProperty.call(snapshot, item.id) || !item.regnum ||
+          snapshot[item.id] === item.regnum || id === null || (item.id === r.id && replaced)) return;
+      chain = chain.then(function () {
+        return evictOrphans(side, item.regnum, id, rows).then(function () {
+          return fileRename(id, item.regnum).catch(function (err) { failed++; console.warn('Не переименован файл ' + id + ':', err); });
+        });
+      });
+    });
+    return chain.then(function () {
+      if (failed) warnings.push('Имена ' + failed + ' файлов не обновились');
+      if (rows) {
+        state[side].records = rows;
+        if (side === 'in') rebuildInById(); else rebuildOutIndex();
+        renderYearBar(side);
+        updatePreviews();
+        updateDeleteBtns();
+      }
+      if (fileError) showError(new Error('Поля записи сохранены. ' + fileError));
+      if (warnings.length) window.alert('Поля записи сохранены. ' + warnings.join('\n'));
+      scheduleRefresh();
+    });
+  });
+}
+
 // ---------- Инлайн-редактирование: ВХОДЯЩЕЕ ----------
 
 function editableRowIn(r) {
@@ -2121,6 +2346,7 @@ function editableRowIn(r) {
   dlWrap.className = 'reg-dl-wrap';
   dlWrap.appendChild(buildDownloadBtn('in', r));
   tdDl.appendChild(dlWrap);
+  var fileEditor = buildFileEditor('in', r, tdDl);
   frag.appendChild(tdDl);
 
   var tdNum = document.createElement('td');
@@ -2273,6 +2499,8 @@ function editableRowIn(r) {
     if (!inDate.value) { window.alert('Укажите дату.'); inDate.focus(); return; }
     if (!localOrg) { window.alert('Выберите организацию.'); orgInput.focus(); return; }
     saveBtn.disabled = true;
+    cancelBtn.disabled = true;
+    var snapshot = snapshotRegnums('in');
     var fields = {};
     fields[COLS.IN.DATE] = inputValueToDate(inDate.value);
     fields[COLS.IN.ORG] = localOrg;
@@ -2291,11 +2519,13 @@ function editableRowIn(r) {
       r.summary = fields[COLS.IN.SUMMARY];
       r.to = fields[COLS.IN.TO];
       r.replyReq = fields[COLS.IN.REPLY_REQ];
-      state.in.editId = null;
-      scheduleRefresh();
-      renderRegistry('in');
+      return finishEditedFiles('in', r, snapshot, fileEditor).then(function () {
+        state.in.editId = null;
+        renderRegistry('in');
+      });
     }).catch(function (err) {
       saveBtn.disabled = false;
+      cancelBtn.disabled = false;
       showError(err);
     });
   });
@@ -2322,6 +2552,7 @@ function editableRowOut(r) {
   dlWrap.className = 'reg-dl-wrap';
   dlWrap.appendChild(buildDownloadBtn('out', r));
   tdDl.appendChild(dlWrap);
+  var fileEditor = buildFileEditor('out', r, tdDl);
   frag.appendChild(tdDl);
 
   var tdNum = document.createElement('td');
@@ -2469,6 +2700,8 @@ function editableRowOut(r) {
     if (!localSigned) { window.alert('Выберите, кем подписан.'); signedAc.input.focus(); return; }
     if (!localExec) { window.alert('Выберите исполнителя.'); execAc.input.focus(); return; }
     saveBtn.disabled = true;
+    cancelBtn.disabled = true;
+    var snapshot = snapshotRegnums('out');
     var fields = {};
     fields[COLS.OUT.DATE] = inputValueToDate(inDate.value);
     fields[COLS.OUT.ORG] = localOrg;
@@ -2485,11 +2718,13 @@ function editableRowOut(r) {
       r.signed = fields[COLS.OUT.SIGNED];
       r.exec = fields[COLS.OUT.EXEC];
       r.related = fields[COLS.OUT.RELATED];
-      state.out.editId = null;
-      scheduleRefresh();
-      renderRegistry('out');
+      return finishEditedFiles('out', r, snapshot, fileEditor).then(function () {
+        state.out.editId = null;
+        renderRegistry('out');
+      });
     }).catch(function (err) {
       saveBtn.disabled = false;
+      cancelBtn.disabled = false;
       showError(err);
     });
   });
@@ -2649,7 +2884,7 @@ bindRelatedAc(
   }
 );
 
-// ---------- Кнопки вложения в формах (без отправки: FastAPI ещё не готов) ----------
+// ---------- Кнопки вложения в формах ----------
 
 // Состояние кнопки: оранжевая «Прикрепить PDF», пока файл не выбран; зелёная
 // «Файл приложен» + имя файла со ссылкой «убрать» — после выбора.
