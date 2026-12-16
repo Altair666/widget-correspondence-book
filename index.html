@@ -522,7 +522,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.28.0</footer>
+<footer class="ver-footer">v0.29.0</footer>
 
 <script>
 'use strict';
@@ -563,7 +563,7 @@ var COLS = {
     REGNUM: 'regnumber',          // ФОРМУЛА в Grist: год из date + счётчик + код FF. Виджет НЕ пишет
     DATE: 'Date',                 // Date — «Дата» (обязательное)
     ORG: 'Org',                   // Reference → Companies
-    RECIPIENT: 'Recipient',       // Reference → Companies
+    RECIPIENT: 'Recipient',       // Reference → Contacts
     SUMMARY: 'Summary',           // Text — «Краткое содержание»
     SIGNED: 'SignedBy',           // Reference → Employees — «Кем подписан»
     EXEC: 'Executor',             // Reference → Employees — «Исполнитель»
@@ -662,7 +662,7 @@ var chosenInTo = 0;    // выбранный в форме «Кому» сотр
 var chosenOutSigned = 0;   // «Кем подписан» (rowId сотрудника или 0)
 var chosenOutExec = 0;     // «Исполнитель» (rowId сотрудника или 0)
 var chosenOutRelated = 0;  // «В ответ» (rowId incoming_letters или 0)
-var chosenOutRecipient = 0; // Reference → Organizations (rowId или 0)
+var chosenOutRecipient = 0; // Reference → Contacts
 
 // ---------- Общие утилиты (из эталонного виджета) ----------
 
@@ -1041,13 +1041,10 @@ function orgNameOf(id) {
   var o = state.orgsById[id];
   return o ? (o.name || '') : (id ? ('#' + id) : '');
 }
-// Reference содержит числовой rowId Organizations; старые текстовые значения
-// оставляем как есть. Не подменяем сохранённое значение при отображении.
+// Отправитель и получатель ссылаются на конкретную запись Contacts.
+// Старые текстовые значения показываем без изменений.
 function contactDisplay(value) {
-  if (typeof value !== 'number') return value == null ? '' : String(value);
-  if (!value) return '';
-  var org = state.orgsById[value];
-  return org ? String(org.contacts || '') : ('#' + value);
+  return senderDisplay(value);
 }
 function senderDisplay(value) {
   if (typeof value !== 'number') return value == null ? '' : String(value);
@@ -1088,11 +1085,15 @@ function replyRecipientRef(rec) {
   if (!rec || !rec.from) return 0;
   if (typeof rec.from === 'number') {
     var contact = state.contactsById[rec.from];
-    return contact && contact.company === rec.org ? contact.company : 0;
+    return contact && contact.company === rec.org ? contact.id : 0;
   }
-  var org = state.orgsById[rec.org];
   var sender = String(rec.from).trim().toLowerCase();
-  return org && parseContacts(org.contacts).some(function (s) { return s.toLowerCase() === sender; }) ? org.id : 0;
+  var matches = Object.keys(state.contactsById).map(function (id) {
+    return state.contactsById[id];
+  }).filter(function (contact) {
+    return contact.company === rec.org && String(contact.name || '').trim().toLowerCase() === sender;
+  });
+  return matches.length === 1 ? matches[0].id : 0;
 }
 
 // getOrg/setOrg работают с rowId организации (или 0). setOrg обязан сам
@@ -1232,8 +1233,7 @@ function bindEmployeeAc(input, drop, clearBtn, getEmp, setEmp) {
   refreshClear();
 }
 
-// Автокомплит контактов: для отправителя сохраняем rowId Contacts;
-// получатель пока ссылается на Companies и хранит rowId организации.
+// Автокомплит контактов: отправитель и получатель хранят rowId Contacts.
 function bindOrgPicker(input, drop, clearBtn, getFilterOrg, getValue, setValue, reference) {
   function refreshClear() { clearBtn.classList.toggle('on', !!input.value.trim()); }
   function renderDrop() {
@@ -2223,7 +2223,7 @@ function renderRegistry(side) {
       c[2].textContent = formatDate(r.date);
       c[3].textContent = orgNameOf(r.org);
       var recipientName = contactDisplay(r.recipient);
-      c[4].textContent = parseContacts(recipientName).map(empDisplay).join(', ');
+      c[4].textContent = empDisplay(recipientName);
       c[4].title = recipientName;
       c[5].textContent = r.summary || '';
       c[6].textContent = empNameOf(r.signed);
@@ -2653,7 +2653,7 @@ function editableRowOut(r) {
       localRecipient = v;
       recAc.input.value = contactDisplay(v);
       recAc.clearBtn.classList.toggle('on', !!v);
-    }, true);
+    }, 'contact');
   recAc.input.value = contactDisplay(localRecipient);
   recAc.clearBtn.classList.toggle('on', !!localRecipient);
 
@@ -2794,7 +2794,7 @@ bindOrgAc(
   null
 );
 
-// Установить «Получателя» исходящего (rowId организации или 0) — используется
+// Установить «Получателя» исходящего (rowId контакта или 0) — используется
 // и автокомплитом, и автозаполнением при выборе «В ответ»
 function setOutRecipient(v) {
   chosenOutRecipient = v;
@@ -2850,16 +2850,14 @@ bindOrgAc(
   null
 );
 
-// «Получатель» — фамилия из $Contacts организации (та же база фамилий, что
-// «Отправитель» во входящих); при выборе «В ответ» подставляется сам —
-// фамилия того, от кого письмо пришло
+// «Получатель» — конкретная запись Contacts выбранной организации.
 bindOrgPicker(
   document.getElementById('fOutRecipientInput'),
   document.getElementById('fOutRecipientDrop'),
   document.getElementById('fOutRecipientClear'),
   function () { return chosenOutOrg; },
   function () { return chosenOutRecipient; },
-  function (v) { setOutRecipient(v); }, true
+  function (v) { setOutRecipient(v); }, 'contact'
 );
 
 document.getElementById('fInDate').addEventListener('change', function () {
