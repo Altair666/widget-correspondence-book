@@ -522,7 +522,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.27.03</footer>
+<footer class="ver-footer">v0.28.0</footer>
 
 <script>
 'use strict';
@@ -2222,7 +2222,9 @@ function renderRegistry(side) {
       c[1].textContent = r.regnum || (r.pending ? '…' : '');
       c[2].textContent = formatDate(r.date);
       c[3].textContent = orgNameOf(r.org);
-      c[4].textContent = contactDisplay(r.recipient);
+      var recipientName = contactDisplay(r.recipient);
+      c[4].textContent = parseContacts(recipientName).map(empDisplay).join(', ');
+      c[4].title = recipientName;
       c[5].textContent = r.summary || '';
       c[6].textContent = empNameOf(r.signed);
       c[7].textContent = empNameOf(r.exec);
