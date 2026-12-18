@@ -522,7 +522,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.31.0</footer>
+<footer class="ver-footer">v0.32.0</footer>
 
 <script>
 'use strict';
@@ -834,9 +834,11 @@ function loadRefs() {
 
 function loadRegistry(side) {
   var st = state[side];
+  var loadSequence = st.loadSequence = (st.loadSequence || 0) + 1;
   var actKey = SIDES[side].actKey;
   var spec = (side === 'in') ? inRowSpec() : outRowSpec();
   return grist.docApi.fetchTable(state.actual[actKey]).then(function (table) {
+    if (loadSequence !== st.loadSequence) return;
     st.records = rowsFromTable(table, spec);
     st.loaded = true;
     st.error = null;
@@ -851,6 +853,7 @@ function loadRegistry(side) {
     // 20-секундный таймер).
     if (st.editId == null) renderRegistry(side);
   }).catch(function (err) {
+    if (loadSequence !== st.loadSequence) return;
     st.loaded = true;
     st.error = String(err && err.message ? err.message : err);
     console.error('[correspondence-book] не удалось загрузить таблицу ' + state.actual[actKey] + ':', err);
@@ -1866,13 +1869,20 @@ function deleteLast(side) {
     removal.then(function () {
       return grist.docApi.applyUserActions([['RemoveRecord', state.actual[actKey], last.id]]);
     }).then(function () {
+      // Не позволяем начатым до удаления запросам вернуть устаревшие строки.
+      ['in', 'out'].forEach(function (key) {
+        state[key].loadSequence = (state[key].loadSequence || 0) + 1;
+      });
       st.records = st.records.filter(function (x) { return x.id !== last.id; });
       if (st.editId === last.id) st.editId = null;
       if (side === 'out') rebuildOutIndex(); else rebuildInById();
       updateConnLabel();
       renderYearBar(side);
-      renderRegistry(side);
+      if (st.editId == null) renderRegistry(side);
+      var otherSide = side === 'in' ? 'out' : 'in';
+      if (state[otherSide].editId == null) renderRegistry(otherSide);
       updatePreviews();
+      scheduleRefresh();
       if (fileLeft) window.alert('Запись удалена, файл остался на сервере (id ' + id + ')');
     }).catch(function (err) {
       if (fileRemoved) showError(new Error('Файл удалён, но запись осталась: ' + err.message));
