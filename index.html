@@ -321,7 +321,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
              (как в decimal number) — на одной строке -->
         <div class="form-row" style="grid-template-columns:15% 1fr auto;margin-bottom:0">
           <div class="form-group">
-            <input type="file" id="fInFile" accept=".pdf,application/pdf" style="display:none">
+            <input type="file" id="fInFile" accept=".pdf" style="display:none">
             <button type="button" class="btn-file" id="btnInFile" title="Выбрать PDF-файл">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
               <span id="btnInFileLbl">Прикрепить PDF</span>
@@ -454,7 +454,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
              — на одной строке -->
         <div class="form-row" style="grid-template-columns:15% 1fr auto;margin-bottom:0">
           <div class="form-group">
-            <input type="file" id="fOutFile" accept=".pdf,application/pdf" style="display:none">
+            <input type="file" id="fOutFile" accept=".pdf" style="display:none">
             <button type="button" class="btn-file" id="btnOutFile" title="Выбрать PDF-файл">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
               <span id="btnOutFileLbl">Прикрепить PDF</span>
@@ -522,7 +522,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.30.0</footer>
+<footer class="ver-footer">v0.31.0</footer>
 
 <script>
 'use strict';
@@ -1488,8 +1488,12 @@ function fileDelete(id) {
   return fileRequest('delete', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({files_id: id})});
 }
+function isPdfFile(file) {
+  return !!file && /\.pdf$/i.test(file.name || '');
+}
 function fileUpload(kind, regnum, file) {
   if (!FILE_TYPES[kind]) return Promise.reject(new Error('Неизвестный тип письма'));
+  if (!isPdfFile(file)) return Promise.reject(new Error('Можно прикреплять только PDF-файлы'));
   var fd = new FormData();
   fd.append('files', file, regnum + '.pdf');
   fd.append('file_type', FILE_TYPES[kind]);
@@ -1497,9 +1501,7 @@ function fileUpload(kind, regnum, file) {
   return fileRequest('upload', {method: 'POST', body: fd}).then(function (data) {
     var id = Number(data.id);
     if (!Number.isSafeInteger(id) || id <= 0) throw new Error('Сервис не вернул корректный ID файла');
-    return fileRename(id, regnum).catch(function (err) {
-      console.warn('Не удалось переименовать файл ' + id + ':', err);
-    }).then(function () { return id; });
+    return id;
   });
 }
 function attachmentId(r) {
@@ -2233,7 +2235,7 @@ function buildFileEditor(side, r, container) {
   var wrap = document.createElement('span');
   wrap.className = 'file-edit-controls';
   var input = document.createElement('input');
-  input.type = 'file'; input.accept = '.pdf,application/pdf'; input.style.display = 'none';
+  input.type = 'file'; input.accept = '.pdf'; input.style.display = 'none';
   var pick = document.createElement('button');
   pick.type = 'button'; pick.className = 'btn-secondary btn-mini';
   var remove = document.createElement('button');
@@ -2248,7 +2250,14 @@ function buildFileEditor(side, r, container) {
   }
   pick.addEventListener('click', function () { input.click(); });
   input.addEventListener('change', function () {
-    if (input.files && input.files[0]) { local.file = input.files[0]; local.remove = false; }
+    var file = input.files && input.files[0];
+    if (file && !isPdfFile(file)) {
+      input.value = '';
+      window.alert('Можно прикреплять только PDF-файлы');
+    } else if (file) {
+      local.file = file;
+      local.remove = false;
+    }
     update();
   });
   remove.addEventListener('click', function () {
@@ -2910,7 +2919,14 @@ function setFileButtonState(prefix) {
     var input = document.getElementById('f' + prefix + 'File');
     var btn = document.getElementById('btn' + prefix + 'File');
     btn.addEventListener('click', function () { input.click(); });
-    input.addEventListener('change', function () { setFileButtonState(prefix); });
+    input.addEventListener('change', function () {
+      var file = input.files && input.files[0];
+      if (file && !isPdfFile(file)) {
+        input.value = '';
+        window.alert('Можно прикреплять только PDF-файлы');
+      }
+      setFileButtonState(prefix);
+    });
   });
 })();
 
