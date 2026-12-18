@@ -522,7 +522,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--sans);font-size:13px;col
   <div class="conn-dot" id="connDot"></div>
   <span class="conn-lbl" id="connLbl">Ожидание Grist…</span>
 </div>
-<footer class="ver-footer">v0.29.0</footer>
+<footer class="ver-footer">v0.30.0</footer>
 
 <script>
 'use strict';
@@ -1472,7 +1472,7 @@ function updatePreviews() {
 // ---------- Вложения ----------
 function fileRequest(path, options) {
   options.mode = 'cors';
-  options.credentials = 'omit';
+  options.credentials = 'include';
   return fetch(FILE_API + path, options).then(function (response) {
     if (!response.ok) throw new Error('HTTP ' + response.status);
     return response.json();
@@ -1488,7 +1488,6 @@ function fileDelete(id) {
   return fileRequest('delete', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({files_id: id})});
 }
-var pendingUploads = {};
 function fileUpload(kind, regnum, file) {
   if (!FILE_TYPES[kind]) return Promise.reject(new Error('Неизвестный тип письма'));
   var fd = new FormData();
@@ -1498,7 +1497,6 @@ function fileUpload(kind, regnum, file) {
   return fileRequest('upload', {method: 'POST', body: fd}).then(function (data) {
     var id = Number(data.id);
     if (!Number.isSafeInteger(id) || id <= 0) throw new Error('Сервис не вернул корректный ID файла');
-    pendingUploads[id] = true;
     return fileRename(id, regnum).catch(function (err) {
       console.warn('Не удалось переименовать файл ' + id + ':', err);
     }).then(function () { return id; });
@@ -1509,37 +1507,6 @@ function attachmentId(r) {
   if (!/^\d+$/.test(v)) return null;
   var id = Number(v);
   return Number.isSafeInteger(id) && id > 0 ? id : null;
-}
-function fileList(kind, regnum) {
-  return fileRequest('list?file_type=' + encodeURIComponent(FILE_TYPES[kind]) +
-    '&file_name=' + encodeURIComponent(regnum + '.pdf'), {method: 'GET'});
-}
-// Не ищем файлы при открытии; очистка выполняется только перед конкретным именем.
-function evictOrphans(kind, regnum, keepId, knownRows) {
-  if (!FILE_TYPES[kind] || !regnum) return Promise.resolve();
-  var rowsPromise = knownRows ? Promise.resolve(knownRows) :
-    grist.docApi.fetchTable(state.actual[SIDES[kind].actKey]).then(function (table) {
-      return rowsFromTable(table, kind === 'in' ? inRowSpec() : outRowSpec());
-    });
-  return rowsPromise.then(function (rows) {
-    if (!rows || !rows.length) return;
-    var refs = {};
-    rows.forEach(function (r) { var id = attachmentId(r); if (id !== null) refs[id] = true; });
-    return fileList(kind, regnum).then(function (files) {
-      if (!Array.isArray(files)) throw new Error('Некорректный список файлов');
-      var chain = Promise.resolve();
-      files.forEach(function (f) {
-        var id = Number(f.id);
-        if (!Number.isSafeInteger(id) || id <= 0 || f.file_name !== regnum + '.pdf' ||
-            id === keepId || refs[id] || pendingUploads[id]) return;
-        chain = chain.then(function () {
-          if (pendingUploads[id]) return;
-          return fileDelete(id).catch(function (err) { console.warn('Не удалён файл ' + id + ':', err); });
-        });
-      });
-      return chain;
-    });
-  }).catch(function (err) { console.warn('Очистка файлов пропущена:', err); });
 }
 function attachmentUrl(r) {
   var v = String(r.attachments || '').trim();
@@ -1643,12 +1610,9 @@ function finishAddedWithFile(side, rec, file) {
   return showAddedRecord(side, rec).then(function (row) {
     if (!file) return;
     return waitForRegnum(side, rec.id, row, 3).then(function (fresh) {
-      return evictOrphans(side, fresh.regnum, null).then(function () {
-        return fileUpload(side, fresh.regnum, file);
-      });
+      return fileUpload(side, fresh.regnum, file);
     }).then(function (id) {
       return persistAttachment(side, rec.id, String(id)).then(function () {
-        delete pendingUploads[id];
         rec.attachments = String(id);
       }).catch(function (err) {
         throw new Error('Файл загружен (id ' + id + '), но ссылка не сохранена: ' + err.message);
@@ -2312,11 +2276,8 @@ function finishEditedFiles(side, r, snapshot, editor) {
       throw new Error('Вложение изменилось другим пользователем; обновите запись и повторите');
     if (editor.file) {
       if (!row.regnum) throw new Error('Регистрационный номер ещё не рассчитан');
-      return evictOrphans(side, row.regnum, null, rows).then(function () {
-        return fileUpload(side, row.regnum, editor.file);
-      }).then(function (id) {
+      return fileUpload(side, row.regnum, editor.file).then(function (id) {
         return persistAttachment(side, r.id, String(id)).then(function () {
-          delete pendingUploads[id];
           r.attachments = row.attachments = String(id);
           replaced = true;
           if (oldId !== null && oldId !== id) return fileDelete(oldId).catch(function () {
@@ -2346,9 +2307,7 @@ function finishEditedFiles(side, r, snapshot, editor) {
       if (!Object.prototype.hasOwnProperty.call(snapshot, item.id) || !item.regnum ||
           snapshot[item.id] === item.regnum || id === null || (item.id === r.id && replaced)) return;
       chain = chain.then(function () {
-        return evictOrphans(side, item.regnum, id, rows).then(function () {
-          return fileRename(id, item.regnum).catch(function (err) { failed++; console.warn('Не переименован файл ' + id + ':', err); });
-        });
+        return fileRename(id, item.regnum).catch(function (err) { failed++; console.warn('Не переименован файл ' + id + ':', err); });
       });
     });
     return chain.then(function () {
